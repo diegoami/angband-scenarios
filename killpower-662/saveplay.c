@@ -40,7 +40,9 @@
 #include "player.h"
 #include "player-birth.h"
 #include "player-calcs.h"
+#include "player-spell.h"
 #include "player-util.h"
+#include "ui-input.h"
 #include "ui-term.h"
 #include "ui-prefs.h"
 
@@ -51,6 +53,9 @@ bool savefile_load(const char *path, bool cheat_death);
 #include "borg/borg-cave.h"
 #include "borg/borg-cave-util.h"
 #include "borg/borg-flow-kill.h"
+#include "borg/borg-fight-attack.h"
+#include "borg/borg-magic.h"
+#include "borg/borg-think.h"
 #include "borg/borg-init.h"
 #include "borg/borg-inventory.h"
 #include "borg/borg-io.h"
@@ -64,10 +69,17 @@ bool savefile_load(const char *path, bool cheat_death);
 
 static term screen;
 #define EYE_X 21
+#define SHOOT_EYE_X 23
 #define EYE_Y 12
 
 static char savepath[1024];
 static const char *mode;
+static int eye_x;
+
+static int mode_mage(const char *m)
+{
+    return streq(m, "shoot") || streq(m, "shoot-full");
+}
 
 int setup_tests(void **state)
 {
@@ -93,9 +105,10 @@ int setup_tests(void **state)
     player->upkeep->update |= PU_UPDATE_VIEW | PU_MONSTERS;
     update_stuff(player);
     /* Sanity: the loaded state. */
-    if (!loc_eq(player->grid, loc(EYE_X - 1, EYE_Y))) { printf("SETUPFAIL player=(%d,%d)\n", player->grid.x, player->grid.y); return 1; }
+    eye_x = mode_mage(mode) ? SHOOT_EYE_X : EYE_X;
+    if (!loc_eq(player->grid, loc(eye_x - 1, EYE_Y))) { printf("SETUPFAIL player=(%d,%d)\n", player->grid.x, player->grid.y); return 1; }
     if (player->depth != 5) { printf("SETUPFAIL depth=%d\n", player->depth); return 1; }
-    struct monster *mon = square_monster(cave, loc(EYE_X, EYE_Y));
+    struct monster *mon = square_monster(cave, loc(eye_x, EYE_Y));
     if (!mon) { printf("SETUPFAIL no eye\n"); return 1; }
     if (!mflag_has(mon->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL eye not visible\n"); return 1; }
     printf("LOADED mode=%s save=%s class=%s clevel=%d hp=%d/%d depth=%d player=(%d,%d)\n",
@@ -131,14 +144,14 @@ int setup_tests(void **state)
 
 static int scenario_kill_power(void *state)
 {
-    struct monster *mon = square_monster(cave, loc(EYE_X, EYE_Y));
+    struct monster *mon = square_monster(cave, loc(eye_x, EYE_Y));
     if (!mon) { printf("SETUPFAIL no eye\n"); return 1; }
 
     /* The second production pass: the record from the arrival pass is
      * refreshed through borg_update_kill_old. */
     borg_update();
 
-    int k = borg_grids[EYE_Y][EYE_X].kill;
+    int k = borg_grids[EYE_Y][eye_x].kill;
     if (k <= 0) { printf("SETUPFAIL kill_index\n"); return 1; }
     borg_kill *kill = &borg_kills[k];
     if (kill->r_idx != mon->race->ridx) { printf("SETUPFAIL race kill=%s\n", r_info[kill->r_idx].name); return 1; }
@@ -146,6 +159,39 @@ static int scenario_kill_power(void *state)
     printf("KILLINFO k=%d race=%s maxhp=%d game_hp=%d borg_power=%d injury=%d attack_cap=%d\n",
            k, r_info[kill->r_idx].name, mon->maxhp, mon->hp,
            kill->power, kill->injury, kill->power * 2);
+
+    if (mode_mage(mode)) {
+        /* The decision case: the production attack chooser, acting mode.
+         * The eye stands three grids east, out of melee reach; the only
+         * way to act on it is the ranged attack.  On the base commit the
+         * tracked power is 0, the damage cap is 0, and the chooser finds
+         * nothing worth casting; with the correction the shot has a
+         * price and the borg fires. */
+        keycode_t keys[64];
+        bool acted = borg_attack(false);
+        int len = 0; keycode_t key;
+        while ((key = borg_inkey(true)) != 0 && len < 64) keys[len++] = key;
+        printf("DECISION acted=%d keys=%d sequence=", acted ? 1 : 0, len);
+        for (int i = 0; i < len; ++i) {
+            if (keys[i] == ESCAPE) printf("<Escape>");
+            else if (keys[i] == '\n' || keys[i] == '\r') printf("<Enter>");
+            else printf("%c", (char)keys[i]);
+        }
+        putchar('\n');
+        int cast = 0;
+        for (int i = 0; i < len; ++i)
+            if (keys[i] == 'm')
+                cast = 1;
+        printf("STATE power_ok=%d borg_power=%d game_hp=%d acted=%d cast_spell=%d\n",
+               (kill->power == mon->hp) ? 1 : 0, kill->power, mon->hp,
+               acted ? 1 : 0, cast);
+        printf("OUTCOME acted=%d cast_spell=%d\n", acted ? 1 : 0, cast);
+        /* Corrected contract: the borg casts the killing shot it can
+         * afford - on the base commit the shot is priced at zero
+         * damage and never fires. */
+        require(cast == 1);
+        ok;
+    }
     printf("MAP After the tracking passes: @ = the Borg, o = the floating eye\n");
     for (int y = 0; y < cave->height; ++y) {
         char row[256];

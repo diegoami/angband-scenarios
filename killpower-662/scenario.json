@@ -7,6 +7,46 @@
   "borg_config": "753c2969f1c4fd445561332e5d2666bac7326112:docs/audit/c-reports/killpower-662/profile/borg.txt",
   "generator": "base",
   "cases": {
+    "shoot": {
+      "save": "killpower662-shoot.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "DECISION acted=1 keys=2 sequence=\\+6$",
+            "OUTCOME acted=1 cast_spell=0$",
+            "KILLINFO .*game_hp=1 borg_power=0 .*attack_cap=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "DECISION acted=1 keys=8 sequence=\\*p65maa5$",
+            "OUTCOME acted=1 cast_spell=1$",
+            "KILLINFO .*game_hp=1 borg_power=1 .*attack_cap=2$"
+          ]
+        }
+      }
+    },
+    "shoot-full": {
+      "save": "killpower662-shoot-full.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "DECISION acted=1 keys=8 sequence=\\*p65maa5$",
+            "OUTCOME acted=1 cast_spell=1$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "DECISION acted=1 keys=8 sequence=\\*p65maa5$",
+            "OUTCOME acted=1 cast_spell=1$"
+          ]
+        }
+      }
+    },
     "one": {
       "save": "killpower662-one.sav",
       "expect": {
@@ -14,7 +54,7 @@
           "passed": 0,
           "matches": [
             "^OUTCOME power_ok=0 borg_power=0$",
-            "KILLINFO .*game_hp=1 borg_power=0 injury=\\d+ attack_cap=0$"
+            "KILLINFO .*game_hp=1 borg_power=0 .*attack_cap=0$"
           ]
         },
         "fix": {
@@ -81,7 +121,20 @@
     }
   },
   "identical_logs": [
-    ["base", "fix", "full"],
-    ["base", "fix", "zero"]
+    [
+      "base",
+      "fix",
+      "full"
+    ],
+    [
+      "base",
+      "fix",
+      "zero"
+    ],
+    [
+      "base",
+      "fix",
+      "shoot-full"
+    ]
   ]
 }

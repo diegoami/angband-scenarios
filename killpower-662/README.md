@@ -8,24 +8,32 @@ tracked as **0 power** — no health worth attacking, attack cap 0 —
 while the game keeps a monster alive at exactly 0 hp (its death test is
 `hp < 0`).
 
-The saves: an open lit arena, a Human Warrior wielding a wooden torch,
-and one awake floating eye one grid east, visible in the save itself.
-The eye's true hp is set by the mode before saving. The observer loads
-each save through the production loader, activates the borg, and runs
-two production `borg_update()` passes — the first creates the kill
-record, the second refreshes it — then compares the tracked power with
-the eye's true hp.
+The saves: an open lit arena, and one awake floating eye whose true hp
+is set by the mode before saving. Half the cases are the **tracked
+model** (a Warrior, one grid from the eye, two production
+`borg_update()` passes so both tracking paths run); two cases are the
+**decision**: a level-1 mage with her spellbook and the mana to cast,
+the eye three grids east — out of melee reach, so the only way to act
+on it is the ranged attack — and the production attack chooser
+(`borg_attack()`, acting mode) runs with the drained key sequence in
+the log.
 
-| Case | Saved hp | Base (574b618c3) | Fix (f87b535af) |
+| Case | Situation | Base (574b618c3) | Fix (f87b535af) |
 | --- | --- | --- | --- |
-| `one` | 1 of the eye's hp | tracked power 0, attack cap 0 (scenario fails) | tracked power 1, cap 2 (passes) |
-| `two` | 2 hp | tracked power 1 (fails) | tracked power 2, cap 4 |
-| `full` | full health | tracked correctly | identical log (control) |
-| `zero` | exactly 0, alive | tracked as 0 — faithful | identical log (control) |
+| `shoot` | mage, eye at 1 hp, three grids east | **the shot never fires** — the chooser's only answer is `+6` (shove east), `cast_spell=0` | fires Magic Missile — `*p65maa5`, `cast_spell=1`, cap 2 |
+| `shoot-full` | mage, eye at full health | fires the same shot | identical log (control) |
+| `one` | warrior, eye at 1 hp | tracked power 0, cap 0 (fails) | power 1, cap 2 |
+| `two` | warrior, eye at 2 hp | tracked power 1 (fails) | power 2, cap 4 |
+| `full` | warrior, full health | tracked correctly | identical log (control) |
+| `zero` | warrior, exactly 0 hp alive | tracked as 0 — the faithful reading | identical log (control) |
 
-The stock floating eye's maxhp is rolled per instance (12 in these
-saves); the recorded Rust case's 1-of-9 eye fails the same way
-(11% then 0).
+The recorded game behind this (a Rust-port recording, quoted on the
+issue): the wounded eye sat beside a pathway the borg had to cross; the
+killing shot scored zero, so the borg declined to spend it, walked past
+the eye within gaze range, and was paralysed to death. This scenario
+measures the first link of that chain natively — the shot the base borg
+declines to fire — and the tracked model behind it; the full
+corridor-crossing death itself is not replayed here.
 
 Run it (see the creator's README for dependencies):
 
@@ -34,13 +42,15 @@ python3 ../angband-scenario-creator/scenario.py run killpower-662 \
   --repo ../neo-angband-tracker --out out/killpower-662
 ```
 
-Watch `OUTCOME power_ok=` and `KILLINFO ... game_hp=... borg_power=...
-attack_cap=...` in `logs/*-killpower-662-saveplay-*.log`: on the base
-the wounded eye reads `borg_power=0` with `attack_cap=0` — no health
-worth attacking — and on the fix the numbers match the game. The
-`full` and `zero` logs are byte-identical between the builds.
+Watch `DECISION` and `KILLINFO ... borg_power=... attack_cap=...` in
+`logs/observe-*-shoot.log`: on the base the wounded eye reads
+`sequence=+6` with `cast_spell=0` — the mage has mana, line of sight,
+and a spell that always hits, and her only answer is to shove east —
+while on the fix the same bytes produce the cast (`*p65maa5`). The
+`shoot-full`, `full` and `zero` logs are byte-identical between the
+builds.
 
-Live play: the save has no real decision recorded; the tracking slip
-shows in the borg's monster memory on the first turn. Load `one`, press
-**Ctrl+Z**, then **x** and step — the borg prices the wounded eye as if
-it had no hp.
+Live play: load `shoot`, press **Ctrl+Z**, confirm the borg warning,
+then **z** — on the fix the mage opens with Magic Missile at the eye;
+on the base she stands and stares at a monster she believes has no
+health worth attacking.

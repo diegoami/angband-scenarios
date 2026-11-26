@@ -42,6 +42,7 @@
 #include "player.h"
 #include "player-birth.h"
 #include "player-calcs.h"
+#include "player-spell.h"
 #include "player-util.h"
 #include "savefile.h"
 #include "ui-term.h"
@@ -57,10 +58,12 @@ static term screen;
 
 /* The eye stands one grid east of the player, inside the torch light. */
 #define EYE_X 21
+#define SHOOT_EYE_X 23
 #define EYE_Y 12
 
 static char savepath[1024];
 static const char *mode;
+static int eye_x;
 
 static int mode_hp(void)
 {
@@ -68,7 +71,14 @@ static int mode_hp(void)
     if (streq(mode, "one")) return 1;
     if (streq(mode, "two")) return 2;
     if (streq(mode, "zero")) return 0;
+    if (streq(mode, "shoot")) return 1;      /* decision: 1-hp eye */
+    if (streq(mode, "shoot-full")) return -1;/* decision control */
     return -2;
+}
+
+static int mode_mage(const char *m)
+{
+    return streq(m, "shoot") || streq(m, "shoot-full");
 }
 
 static struct object *known_item(int tval, const char *name, int number)
@@ -113,12 +123,19 @@ int setup_tests(void **state)
     if (!init_angband()) { printf("SETUPFAIL init\n"); return 1; }
     create_needed_dirs();
     Rand_quick = false; Rand_state_init(662);
-    if (!player_make_simple("Human", "Warrior", "KillPower662")) { printf("SETUPFAIL birth\n"); return 1; }
+    int mage = mode_mage(mode);
+    if (!player_make_simple("Human", mage ? "Mage" : "Warrior", "KillPower662")) { printf("SETUPFAIL birth\n"); return 1; }
     term_init(&screen, 198, 66, 256); Term_activate(&screen); angband_term[0] = &screen;
     textui_prefs_init();
+    /* An open, lit arena floor (SQUARE_GLOW everywhere, so sight is
+     * line-of-sight only and the torch is not the limit). */
     cave = t_build_arena(H, W);
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x)
+            sqinfo_on(square(cave, loc(x, y))->info, SQUARE_GLOW);
     player->cave = cave_new(H, W);
-    player_place(cave, player, loc(EYE_X - 1, EYE_Y));
+    eye_x = mage ? SHOOT_EYE_X : EYE_X;
+    player_place(cave, player, loc(eye_x - 1, EYE_Y));
     player->depth = player->max_depth = cave->depth = player->cave->depth = 5;
     player_exp_gain(player, player_exp[18] * player->expfact / 100);
     character_dungeon = true;
@@ -126,13 +143,26 @@ int setup_tests(void **state)
     torch->timeout = 4000;
     inven_wield(torch, wield_slot(torch));
     known_item(TV_FOOD, "Ration of Food", 5);
-    player->upkeep->update |= PU_BONUS | PU_HP | PU_TORCH | PU_INVEN | PU_UPDATE_VIEW | PU_MONSTERS;
+    if (mage) {
+        /* The recorded situation: a level-1 mage with her spellbook and
+         * the mana to cast the killing shot. */
+        known_item(TV_MAGIC_BOOK, "[First Spells]", 1);
+        while (player_stat_inc(player, STAT_INT)) {}
+        player_learn_all_runes(player);
+        calc_inventory(player);
+        for (int i = 0; i < player->class->magic.total_spells; ++i)
+            if (streq(spell_by_index(player, i)->name, "Magic Missile"))
+                spell_learn(i);
+    }
+    player->upkeep->update |= PU_BONUS | PU_HP | PU_MANA | PU_TORCH | PU_INVEN | PU_UPDATE_VIEW | PU_MONSTERS;
     update_stuff(player);
     player->chp = player->mhp;
+    if (mage)
+        player->csp = player->msp;
     memorize_view();
     /* The floating eye: stock race (maxhp rolled per instance), awake,
      * one grid east, visible in the torch light. */
-    struct monster *mon = t_add_monster(cave, loc(EYE_X, EYE_Y), "floating eye");
+    struct monster *mon = t_add_monster(cave, loc(eye_x, EYE_Y), "floating eye");
     if (!mon) { printf("SETUPFAIL monster\n"); return 1; }
     mflag_on(mon->mflag, MFLAG_AWARE);
     update_mon(mon, cave, true);
@@ -153,7 +183,7 @@ static int scenario_save(void *state)
     printf("SAVED %s mode=%s class=%s clevel=%d hp=%d depth=%d torch=1 player=(%d,%d) monster=%s(%d,%d) maxhp=%d saved_hp=%d\n",
            savepath, mode, player->class->name, player->lev, player->chp, player->depth,
            player->grid.x, player->grid.y,
-           race, EYE_X, EYE_Y, mon ? mon->maxhp : -1, mon ? mon->hp : -1);
+           race, eye_x, EYE_Y, mon ? mon->maxhp : -1, mon ? mon->hp : -1);
     printf("MAP The saved level: @ = the player, %c = the floating eye\n", mon ? (char)mon->race->d_char : '?');
     for (int y = 0; y < cave->height; ++y) {
         char row[256];
