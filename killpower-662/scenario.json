@@ -1,0 +1,87 @@
+{
+  "issue": "https://github.com/diegoami/neo-angband-tracker/issues/662",
+  "builds": {
+    "base": "574b618c3bfec595f3503a58f8e488b1c4ae3a46",
+    "fix": "f87b535af3f35649704641dee887a0f161bb34b7"
+  },
+  "borg_config": "753c2969f1c4fd445561332e5d2666bac7326112:docs/audit/c-reports/killpower-662/profile/borg.txt",
+  "generator": "base",
+  "cases": {
+    "one": {
+      "save": "killpower662-one.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME power_ok=0 borg_power=0$",
+            "KILLINFO .*game_hp=1 borg_power=0 injury=\\d+ attack_cap=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME power_ok=1 borg_power=1$",
+            "KILLINFO .*game_hp=1 borg_power=1 .*attack_cap=2$"
+          ]
+        }
+      }
+    },
+    "two": {
+      "save": "killpower662-two.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME power_ok=0 borg_power=1$",
+            "KILLINFO .*game_hp=2 borg_power=1 .*attack_cap=2$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME power_ok=1 borg_power=2$",
+            "KILLINFO .*game_hp=2 borg_power=2 .*attack_cap=4$"
+          ]
+        }
+      }
+    },
+    "full": {
+      "save": "killpower662-full.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME power_ok=1 borg_power=\\d+$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME power_ok=1 borg_power=\\d+$"
+          ]
+        }
+      }
+    },
+    "zero": {
+      "save": "killpower662-zero.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME power_ok=1 borg_power=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME power_ok=1 borg_power=0$"
+          ]
+        }
+      }
+    }
+  },
+  "identical_logs": [
+    ["base", "fix", "full"],
+    ["base", "fix", "zero"]
+  ]
+}

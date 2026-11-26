@@ -1,0 +1,79 @@
+{
+  "issue": "https://github.com/diegoami/neo-angband-tracker/issues/645",
+  "builds": {
+    "base": "574b618c3bfec595f3503a58f8e488b1c4ae3a46",
+    "fix": "e56b1dbb92c82d8bb01b24ed2a3a6255d2b34472"
+  },
+  "borg_config": "b76ab4e30fa36eb4c4de0e1a850733b41f96c817:docs/audit/c-reports/statcurse-645/profile/borg.txt",
+  "generator": "base",
+  "cases": {
+    "weak": {
+      "save": "statcurse645-weak.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME stats_ok=0 carry=2400$",
+            "STATINFO stat=STR borg=38 game=10 match=0$",
+            "^CURSEINFO weak=0 clum=0 sick=0 dull=0 str_index=17 carry=2400$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME stats_ok=1 carry=1200$",
+            "STATINFO stat=STR borg=10 game=10 match=1$",
+            "^CURSEINFO weak=1 clum=0 sick=0 dull=0 str_index=7 carry=1200$"
+          ]
+        }
+      }
+    },
+    "sickly": {
+      "save": "statcurse645-sickly.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME stats_ok=0 carry=2400$",
+            "STATINFO stat=STR borg=38 game=15 match=0$",
+            "STATINFO stat=DEX borg=18 game=13 match=0$",
+            "STATINFO stat=CON borg=18 game=13 match=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME stats_ok=1 carry=1700$",
+            "STATINFO stat=STR borg=15 game=15 match=1$",
+            "STATINFO stat=DEX borg=13 game=13 match=1$",
+            "STATINFO stat=CON borg=13 game=13 match=1$"
+          ]
+        }
+      }
+    },
+    "plain": {
+      "save": "statcurse645-plain.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME stats_ok=1 carry=2400$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME stats_ok=1 carry=2400$"
+          ]
+        }
+      }
+    }
+  },
+  "identical_logs": [
+    [
+      "base",
+      "fix",
+      "plain"
+    ]
+  ]
+}

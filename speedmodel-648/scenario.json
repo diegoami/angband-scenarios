@@ -1,0 +1,101 @@
+{
+  "issue": "https://github.com/diegoami/neo-angband-tracker/issues/648",
+  "builds": {
+    "base": "574b618c3bfec595f3503a58f8e488b1c4ae3a46",
+    "fix": "4a2f98f684393e81041144245cf233354535e804"
+  },
+  "borg_config": "2f71a266ca1ed845b9beb305d47da3dbe9f843c5:docs/audit/c-reports/speedmodel-648/profile/borg.txt",
+  "generator": "base",
+  "cases": {
+    "slow": {
+      "save": "speedmodel648-slow.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME speed_ok=0 borg_speed=110 engine_speed=100$",
+            "^ENERGYINFO borg_energy=10 engine_energy=5$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME speed_ok=1 borg_speed=100 engine_speed=100$"
+          ]
+        }
+      }
+    },
+    "terror": {
+      "save": "speedmodel648-terror.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME speed_ok=0 borg_speed=115 engine_speed=120$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME speed_ok=1 borg_speed=120 engine_speed=120$"
+          ]
+        }
+      }
+    },
+    "fast-terror": {
+      "save": "speedmodel648-fast-terror.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME speed_ok=0 borg_speed=120 engine_speed=130$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME speed_ok=1 borg_speed=130 engine_speed=130$"
+          ]
+        }
+      }
+    },
+    "none": {
+      "save": "speedmodel648-none.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME speed_ok=1 borg_speed=110 engine_speed=110$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME speed_ok=1 borg_speed=110 engine_speed=110$"
+          ]
+        }
+      }
+    },
+    "fast": {
+      "save": "speedmodel648-fast.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME speed_ok=1 borg_speed=120 engine_speed=120$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME speed_ok=1 borg_speed=120 engine_speed=120$"
+          ]
+        }
+      }
+    }
+  },
+  "identical_logs": [
+    ["base", "fix", "none"],
+    ["base", "fix", "fast"]
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "issue": "https://github.com/diegoami/neo-angband-tracker/issues/644",
+  "builds": {
+    "base": "574b618c3bfec595f3503a58f8e488b1c4ae3a46",
+    "fix": "d8d31359ec2ef9c73c9d9aa4b92579dc73a3b5fb"
+  },
+  "borg_config": "412446a7ff89fc3acdd13144dfe27793b4e86528:docs/audit/c-reports/lightmap-644/profile/borg.txt",
+  "generator": "base",
+  "cases": {
+    "retreat": {
+      "save": "lightmap644-retreat.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME kept=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME kept=1$"
+          ]
+        }
+      }
+    },
+    "worm": {
+      "save": "lightmap644-worm.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME kept=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME kept=1$"
+          ]
+        }
+      }
+    },
+    "lure": {
+      "save": "lightmap644-lure.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME kept=0$",
+            "^STATE kills=1 ",
+            "^DECISION flowed=1 keys=\\[[^\\]]*\\] step=54$",
+            "^NOTES .*Forgetting a monster 'white worm mass'.*Flowing toward up-stairs",
+            "^DANGER monster_grid=0 "
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME kept=1$",
+            "^STATE kills=2 ",
+            "^DECISION flowed=1 keys=\\[[^\\]]*\\] step=0$",
+            "^NOTES .*Reading Scroll of Word of Recall\\.",
+            "^DANGER monster_grid=35 "
+          ]
+        }
+      }
+    },
+    "stay": {
+      "save": "lightmap644-stay.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME kept=1$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME kept=1$"
+          ]
+        }
+      }
+    }
+  },
+  "identical_logs": [
+    [
+      "base",
+      "fix",
+      "stay"
+    ]
+  ]
+}
