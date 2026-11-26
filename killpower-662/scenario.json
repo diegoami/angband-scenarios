@@ -7,22 +7,60 @@
   "borg_config": "753c2969f1c4fd445561332e5d2666bac7326112:docs/audit/c-reports/killpower-662/profile/borg.txt",
   "generator": "base",
   "cases": {
+    "cross": {
+      "save": "killpower662-cross.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^TURN 2 x=11 flowed=1 keys=1 sequence=6$",
+            "^OUTCOME crossed=1 cast=0 x=15$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^TURN 2 x=11 flowed=1 keys=12 sequence=\\*p366665maa5$",
+            "^OUTCOME crossed=0 cast=1 x=11$"
+          ]
+        }
+      }
+    },
+    "cross-full": {
+      "save": "killpower662-cross-full.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "^TURN 2 x=11 flowed=1 keys=12 sequence=\\*p366665maa5$",
+            "^OUTCOME crossed=0 cast=1 x=11$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^TURN 2 x=11 flowed=1 keys=12 sequence=\\*p366665maa5$",
+            "^OUTCOME crossed=0 cast=1 x=11$"
+          ]
+        }
+      }
+    },
     "shoot": {
       "save": "killpower662-shoot.sav",
       "expect": {
         "base": {
           "passed": 0,
           "matches": [
-            "DECISION acted=1 keys=2 sequence=\\+6$",
-            "OUTCOME acted=1 cast_spell=0$",
+            "^DECISION acted=0 keys=0 sequence=$",
+            "^OUTCOME acted=0 cast_spell=0$",
             "KILLINFO .*game_hp=1 borg_power=0 .*attack_cap=0$"
           ]
         },
         "fix": {
           "passed": 1,
           "matches": [
-            "DECISION acted=1 keys=8 sequence=\\*p65maa5$",
-            "OUTCOME acted=1 cast_spell=1$",
+            "^DECISION acted=1 keys=10 sequence=\\*p6665maa5$",
+            "^OUTCOME acted=1 cast_spell=1$",
             "KILLINFO .*game_hp=1 borg_power=1 .*attack_cap=2$"
           ]
         }
@@ -34,15 +72,15 @@
         "base": {
           "passed": 1,
           "matches": [
-            "DECISION acted=1 keys=8 sequence=\\*p65maa5$",
-            "OUTCOME acted=1 cast_spell=1$"
+            "^DECISION acted=1 keys=10 sequence=\\*p6665maa5$",
+            "^OUTCOME acted=1 cast_spell=1$"
           ]
         },
         "fix": {
           "passed": 1,
           "matches": [
-            "DECISION acted=1 keys=8 sequence=\\*p65maa5$",
-            "OUTCOME acted=1 cast_spell=1$"
+            "^DECISION acted=1 keys=10 sequence=\\*p6665maa5$",
+            "^OUTCOME acted=1 cast_spell=1$"
           ]
         }
       }
@@ -135,6 +173,11 @@
       "base",
       "fix",
       "shoot-full"
+    ],
+    [
+      "base",
+      "fix",
+      "cross-full"
     ]
   ]
 }
