@@ -59,10 +59,11 @@ static const char *mode;
 static int mode_hp(void)
 {
     if (streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure")
-        || streq(mode, "unpoisoned") || streq(mode, "hunted"))
+        || streq(mode, "unpoisoned"))
         return 7;
     if (streq(mode, "boundary")) return 8;
     if (streq(mode, "survivable")) return 20;
+    if (streq(mode, "hunted")) return 2; /* the small hunted body */
     return -2;
 }
 static int mode_poison(void)
@@ -70,10 +71,9 @@ static int mode_poison(void)
     if (streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure"))
         return 40;
     if (streq(mode, "hunted"))
-        /* The interactive hunt needs a poison that actually outraces
-         * this body's regeneration: 200 turns is 67 pending damage
-         * against 7 hp (decr 3), lethal many times over. */
-        return 200;
+        /* The recorded shape's poison: powerful and long.  On the
+         * small body (decr 1) it stays active for the whole flight. */
+        return 300;
     if (streq(mode, "survivable"))
         return 8;
     return 0; /* unpoisoned; boundary computes its timer */
@@ -81,6 +81,12 @@ static int mode_poison(void)
 static int mode_cure(void)
 {
     return !streq(mode, "lethal-no-cure");
+}
+static const char *mode_cure_name(void)
+{
+    /* The recorded case's cure: it clears the poison and does NOT
+     * heal - no Cure Critical to rescue the body by accident. */
+    return "Neutralize Poison";
 }
 /* The hunted mode stages the full recorded shape interactively: a
  * strong, slower melee hunter (stone golem) chasing along a lit
@@ -136,26 +142,31 @@ int setup_tests(void **state)
     term_init(&screen, 198, 66, 256); Term_activate(&screen); angband_term[0] = &screen;
     textui_prefs_init();
     if (mode_hunted()) {
-        /* The hunted arena: a lit corridor with an L-bend.  The borg
-         * flees west away from the hunter, turns the corner, and the
-         * walls break the line of sight - the quiet moment where the
-         * recorded decision (rest vs cure) plays out. */
+        /* The hunted arena: a lit loop corridor.  The borg flees
+         * around the loop away from the hunter and can run forever -
+         * no dead end to be cornered in.  The walls between the loop's
+         * far side and the giant break the line of sight: quiet
+         * stretches where the poison decides. */
         cave = cave_new(H, W);
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x)
                 square_set_feat(cave, loc(x, y), FEAT_GRANITE);
-        for (int x = 10; x <= 29; ++x)
+        for (int x = 8; x <= 36; ++x) {
             square_set_feat(cave, loc(x, 12), FEAT_FLOOR);
-        for (int y = 12; y <= 16; ++y)
-            square_set_feat(cave, loc(10, y), FEAT_FLOOR);
-        /* The refuge dead-ends on purpose: the giant is Slowed, so it
-         * falls permanently behind and the corner is safe - the hunt
-         * cannot end in melee, and the fleeing state (which skips the
-         * heal cascade) never clears while the poison decides. */
-        for (int x = 10; x <= 29; ++x)
+            square_set_feat(cave, loc(x, 20), FEAT_FLOOR);
+        }
+        for (int y = 12; y <= 20; ++y) {
+            square_set_feat(cave, loc(8, y), FEAT_FLOOR);
+            square_set_feat(cave, loc(36, y), FEAT_FLOOR);
+        }
+        for (int x = 8; x <= 36; ++x) {
             sqinfo_on(square(cave, loc(x, 12))->info, SQUARE_GLOW);
-        for (int y = 12; y <= 16; ++y)
-            sqinfo_on(square(cave, loc(10, y))->info, SQUARE_GLOW);
+            sqinfo_on(square(cave, loc(x, 20))->info, SQUARE_GLOW);
+        }
+        for (int y = 12; y <= 20; ++y) {
+            sqinfo_on(square(cave, loc(8, y))->info, SQUARE_GLOW);
+            sqinfo_on(square(cave, loc(36, y))->info, SQUARE_GLOW);
+        }
     } else {
         /* An open, lit arena floor; no monsters: a quiet square. */
         cave = t_build_arena(H, W);
@@ -164,16 +175,26 @@ int setup_tests(void **state)
                 sqinfo_on(square(cave, loc(x, y))->info, SQUARE_GLOW);
     }
     player->cave = cave_new(H, W);
-    player_place(cave, player, loc(20, 12));
-    player->depth = player->max_depth = cave->depth = player->cave->depth = 5;
-    player_exp_gain(player, player_exp[18] * player->expfact / 100);
+    if (mode_hunted()) {
+        player_place(cave, player, loc(20, 12));
+        player->depth = player->max_depth = cave->depth = player->cave->depth = 5;
+    } else {
+        player_place(cave, player, loc(20, 12));
+        player->depth = player->max_depth = cave->depth = player->cave->depth = 5;
+    }
+    if (mode_hunted()) {
+        /* The small body of the recorded case: a young Warrior, no
+         * deep-level experience - a small hp pool and a weak regen. */
+    } else {
+        player_exp_gain(player, player_exp[18] * player->expfact / 100);
+    }
     character_dungeon = true;
     struct object *torch = known_item(TV_LIGHT, "Wooden Torch", 1);
     torch->timeout = 4000;
     inven_wield(torch, wield_slot(torch));
     known_item(TV_FOOD, "Ration of Food", 5);
     if (mode_cure())
-        known_item(TV_POTION, "Cure Critical Wounds", 1);
+        known_item(TV_POTION, mode_cure_name(), 1);
     player->upkeep->update |= PU_BONUS | PU_HP | PU_MANA | PU_TORCH | PU_INVEN | PU_UPDATE_VIEW | PU_MONSTERS;
     update_stuff(player);
 

@@ -111,14 +111,14 @@
           "passed": 1,
           "matches": [
             "HUNTDECISION caution=0 keys=$",
-            "TURN 2 hp=7 poison=200 recall=100 acted=1 rested=0 quaffed=1$"
+            "TURN 2 hp=2 poison=300 recall=100 acted=1 rested=0 quaffed=1$"
           ]
         },
         "fix": {
           "passed": 1,
           "matches": [
             "HUNTDECISION caution=1 keys=qb$",
-            "TURN 1 hp=7 poison=200 recall=100 acted=1 rested=0 quaffed=1$"
+            "TURN 1 hp=2 poison=300 recall=100 acted=1 rested=0 quaffed=1$"
           ]
         }
       }

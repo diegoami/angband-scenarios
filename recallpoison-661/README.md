@@ -36,7 +36,7 @@ turn (3 for this character), lift-off after `word_recall` (100) turns.
 
 | Case | Situation | Base (574b618c3) | Fix (1128bd316) |
 | --- | --- | --- | --- |
-| `hunted` | 7 HP, pending poison 67, cure in reach, **hill giant throwing boulders down the corridor** — the full recorded shape, executed turn by turn | flees uncured at the first decision (the heal cascade is skipped while fleeing), then its emergency paths find the cure at turn 2 — it survives | **quaffs the cure at the first decision** (`q b`, turn 1, mid-flight) — cured under fire |
+| `hunted` | 7 HP (small body), pending poison 100, **Neutralize Poison** as the only cure (no heal), **hill giant throwing boulders** on a loop corridor — the full recorded shape, executed turn by turn | its first decision under fire is flee-only — the cure comes one turn later, through emergency paths | **quaffs the cure at its first decision** (`q b`, turn 1, mid-flight) — cured under fire |
 | `lethal-cure` | 7 HP, pending poison 14, cure in reach, quiet square | rests (fails) | quaffs the cure |
 | `lethal-no-cure` | 7 HP, pending poison 14, nothing that cures | rests (fails) | no rest, presses nothing — the regular flows keep it moving |
 | `boundary` | 8 HP, poison timed so the pending damage reaches 8 on the last tick before lift-off | rests (fails) — poison is processed before the Recall countdown | cures (`q b`), `rested=0` |
@@ -64,22 +64,19 @@ python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 base l
 python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 fix  lethal-cure
 ```
 
-**What interactive play shows.** The `hunted` save is the interactive
-showpiece: the giant's boulder prices danger at range, so the borg
-sets its own fleeing goal through the production think loop (no
-staging trick) — and the heal cascade is skipped while fleeing,
-exactly as the recorded death had it. Play it on both builds: the borg
-runs west down the corridor with boulders landing around it. On the
-fix the very first decision is the cure (`q b`) — poison gone
-mid-flight. On the base the first decision is flee-only, and the cure
-comes one turn later through its emergency paths. Both builds make it
-to the corner and survive the wait: this engine's poison (one damage
-point per ten world turns, timer decaying 3 per turn) cannot outrun a
-resting body's regeneration, so the recorded death's lethality does
-not reproduce mechanically — what differs, deterministically and turn
-by turn, is *when the cure is taken*: immediately under fire, versus
-after a gamble. The quiet-square modes (the other cases) pin the
-decision flip itself in the matrix.
+**What interactive play shows.** The `hunted` save is the playable
+chase: the giant's boulder prices danger at range, so the borg sets
+its own fleeing goal and runs the loop with boulders landing behind
+it — and the heal cascade is skipped while fleeing, exactly as the
+recorded death had it. Both builds run the same chase and both find
+their cure within two decisions: the fix at its **first** decision
+under fire, the base one turn later through emergency paths. On this
+engine's cadence (poison deals one damage per ten world turns, timer
+decaying 3 per turn) neither body dies — the recorded D0017 death is
+not reproducible at this pin with a cure in the pack, because the
+fork's post-recording flee-healing already prevents it. The decision
+flip itself is what the matrix pins: at the isolated first decision,
+base flees uncured, fix cures.
 
 `survivable` and `unpoisoned` rest in both builds in the matrix —
 waiting behavior where waiting is safe is unchanged.
@@ -88,5 +85,5 @@ The decision to *start* Recall while poisoned is deliberately
 unchanged: starting is safe once the waiting cures instead of resting,
 because the borg keeps getting turns. The borg's damage-reduction state
 is not credited — the pending poison is priced at one point per tick,
-the conservative reading. Result `9afe3f63b481` in
+the conservative reading. Result `9ce736389b9d` in
 `out/recallpoison-661/result.json`.

@@ -210,12 +210,12 @@ static int scenario_recall_wait(void *state)
                     if (all_letters_nohjkl[i] == (char)keys2[1]) {
                         struct object *obj = player->upkeep->inven[i];
                         if (obj && obj->number > 0) {
-                            /* Cure Critical Wounds: heals and clears
-                             * the poison - what the potion does. */
-                            player_clear_timed(player, TMD_POISONED,
-                                               false, false);
-                            player->chp = MIN(player->mhp,
-                                              player->chp + 60);
+                            /* The cure the borg queued: Neutralize
+                             * Poison clears the poison and does NOT
+                             * heal - exactly its effect line. */
+                            if (strstr(obj->kind->name, "Poison"))
+                                player_clear_timed(player, TMD_POISONED,
+                                                   false, false);
                             obj->number--;
                         }
                         break;
