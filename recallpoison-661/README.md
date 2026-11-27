@@ -45,18 +45,30 @@ Run it (see the creator's README for dependencies):
 python3 ../angband-scenario-creator/scenario.py run recallpoison-661 --repo ../neo-angband-tracker --out out/recallpoison-661
 ```
 
-Then play the comparison:
+Then play it:
 
 ```sh
 python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 base lethal-cure
 python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 fix  lethal-cure
 ```
 
-Ctrl+Z arms the Borg (`y`), `x 1` single-steps. On the base the borg
-settles into rest and the HP ticks down one per turn; on the fix it
-drinks immediately and stays alive for the lift-off. `survivable` and
-`unpoisoned` rest in both builds — waiting behavior where waiting is
-safe is unchanged.
+**What interactive play shows — and what it does not.** The recorded
+death happened while the borg was *fleeing the level*: that is the
+state in which `borg_caution()` skips the standing heal cascade and
+reaches the rest-for-Recall branch. `goal.fleeing` is runtime borg
+state and is not saved in the savefile, so interactive play — the real
+game loop, nothing staged — takes the non-fleeing path on **both**
+builds: the heal cascade fires first (the borg drinks its healing
+potions, the Cure Critical clears the poison, Recall lifts off). That
+is correct behaviour, and it is why the borg survives interactive play
+of this save on either build. The decision flip lives in the matrix:
+`scenario.py run` uses the saveplay observer, which stages the fleeing
+goal after the arrival update exactly as the recorded death had it,
+and its logs pin the flip — base `DECISION caution=1 keys=R500<Enter>`
+(resting into a poison that kills before lift-off) vs fix
+`DECISION caution=1 keys=qb` (curing instead). `survivable` and
+`unpoisoned` rest in both builds in the matrix — waiting behavior
+where waiting is safe is unchanged.
 
 The decision to *start* Recall while poisoned is deliberately
 unchanged: starting is safe once the waiting cures instead of resting,
