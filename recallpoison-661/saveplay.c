@@ -179,6 +179,7 @@ static int scenario_recall_wait(void *state)
          * and the Recall countdown follow the engine's world ticks. */
         int start_depth = player->depth, cmds = 0;
         int last_hp = -1, last_pois = -1, last_rec = -1;
+        (void)process_pref_file("pref.prf", false, false); /* digit keymaps: walking */
         cmd_init();             /* the key-to-command table */
         textui_input_init();    /* the input hooks */
         cmd_get_hook = textui_get_cmd;

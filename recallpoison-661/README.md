@@ -65,8 +65,8 @@ Then play it:
 ```sh
 python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 base lethal-cure
 python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 fix  lethal-cure
-python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661-r3 base live-cure
-python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661-r3 fix  live-cure
+python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661-r4 base live-cure
+python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661-r4 fix  live-cure
 ```
 
 **The live case.** `live-cure` stages nothing after load. The observer
@@ -87,7 +87,7 @@ base  MSG turn=1  hp=7  # Resting for Recall.
 base  MSG turn=10 hp=6  *** LOW HITPOINT WARNING! ***   (x7, 1 hp per player turn)
 base  MSG turn=80 hp=-1 You die.            killer=poison recall=93
 fix   MSG turn=1  hp=7  # Curing.  /  You are no longer poisoned.
-fix   MSG turn=1000     You feel yourself yanked upwards!   (depth 0, hp 159)
+fix   MSG turn=1000     You feel yourself yanked upwards!   (depth 0, hp 100)
 ```
 
 Both runs are deterministic (two runs byte-identical per build).
@@ -144,9 +144,11 @@ are four full iterations of dead ends):
   branch in `borg_caution()`, so it does not set fleeing in time.
 - Live-loop harness details: `borg_note()` signals `EVENT_MESSAGE`
   with no text (read `message_str(0)`); the message buffer wraps, so
-  print messages from the handler; bound the loop by game `turn`, not
-  by command count — the borg spends tens of thousands of zero-energy
-  commands (91k in `live-survivable`).
+  print messages from the handler; load `pref.prf` before the loop
+  (`process_pref_file()`) or the digit keys map to no walk command and
+  the borg spins on zero-energy commands without moving (91k commands
+  in `live-survivable` before this was fixed, 40 after; the outcomes
+  were unchanged, the fix's run now ends at 100 HP instead of 159).
 
 `survivable` and `unpoisoned` rest in both builds in the matrix —
 waiting behavior where waiting is safe is unchanged.
@@ -155,5 +157,5 @@ The decision to *start* Recall while poisoned is deliberately
 unchanged: starting is safe once the waiting cures instead of resting,
 because the borg keeps getting turns. The borg's damage-reduction state
 is not credited — the pending poison is priced at one point per tick,
-the conservative reading. Result `746c0cf7fbf2` (16/16 observations, three byte-identical
-controls) in `out/recallpoison-661-r3/result.json`.
+the conservative reading. Result `d11705591d27` (16/16 observations, three byte-identical
+controls) in `out/recallpoison-661-r4/result.json`.
