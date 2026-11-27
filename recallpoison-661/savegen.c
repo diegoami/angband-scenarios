@@ -4,7 +4,7 @@
  * through the production loader: a Human Warrior, level 20, depth 5 on
  * an open lit arena square with no monsters (a quiet square, danger 0),
  * a wooden torch as the only light, a fixed low HP, an active poison
- * timer, a Word of Recall already counting down (word_recall 20) and,
+ * timer, a Word of Recall already counting down (word_recall 100) and,
  * for the cure mode, one Potion of Cure Critical Wounds in the pack.
  *
  * Modes (hp / poison timer / cure):
@@ -20,6 +20,9 @@
  *                 kill before lift-off: resting is right (control).
  *  unpoisoned     7 / none / Cure Critical Wounds - the plain wait
  *                 (control).
+ *  live-cure      7 / 40 / Neutralize Poison, plus a sleeping red naga
+ *                 16 grids away - played in the real game loop.
+ *  live-survivable 20 / 8 / Neutralize Poison, same level (control).
  */
 #include "unit-test.h"
 #include "test-utils.h"
@@ -62,19 +65,22 @@ static int mode_hp(void)
         || streq(mode, "unpoisoned"))
         return 7;
     if (streq(mode, "boundary")) return 8;
-    if (streq(mode, "survivable")) return 20;
+    if (streq(mode, "survivable") || streq(mode, "live-survivable"))
+        return 20;
     if (streq(mode, "hunted")) return 2; /* the small hunted body */
+    if (streq(mode, "live-cure")) return 7;
     return -2;
 }
 static int mode_poison(void)
 {
-    if (streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure"))
+    if (streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure")
+        || streq(mode, "live-cure"))
         return 40;
     if (streq(mode, "hunted"))
         /* The recorded shape's poison: powerful and long.  On the
          * small body (decr 1) it stays active for the whole flight. */
         return 300;
-    if (streq(mode, "survivable"))
+    if (streq(mode, "survivable") || streq(mode, "live-survivable"))
         return 8;
     return 0; /* unpoisoned; boundary computes its timer */
 }
@@ -95,6 +101,16 @@ static const char *mode_cure_name(void)
 static int mode_hunted(void)
 {
     return streq(mode, "hunted");
+}
+/* The live mode: the quiet lethal state plus a sleeping red naga far
+ * down the arena.  A red naga is one of the borg's "scary guys" for a
+ * level <= 20 character, and the scary-guy scan sets the fleeing goal
+ * on its own - no staging - before the heal cascade runs.  Asleep and
+ * more than 8 grids away, the naga is ignored by borg_check_rest, so
+ * the square stays restable. */
+static int mode_live(void)
+{
+    return streq(mode, "live-cure") || streq(mode, "live-survivable");
 }
 
 static struct object *known_item(int tval, const char *name, int number)
@@ -227,6 +243,14 @@ int setup_tests(void **state)
                       MON_TMD_FLG_NOMESSAGE | MON_TMD_FLG_NOFAIL);
         update_mon(hunter, cave, true);
         if (!mflag_has(hunter->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL hunter visible\n"); return 1; }
+    }
+    if (mode_live()) {
+        struct monster *naga = t_add_monster(cave, loc(36, 12), "red naga");
+        if (!naga) { printf("SETUPFAIL naga\n"); return 1; }
+        mon_inc_timed(naga, MON_TMD_SLEEP, 250,
+                      MON_TMD_FLG_NOMESSAGE | MON_TMD_FLG_NOFAIL);
+        update_mon(naga, cave, true);
+        if (!mflag_has(naga->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL naga visible\n"); return 1; }
     }
     path_build(savepath, sizeof(savepath), ANGBAND_DIR_SAVE, savename);
     return 0;

@@ -34,6 +34,7 @@
 #include "player-calcs.h"
 #include "player-timed.h"
 #include "player-util.h"
+#include "ui-game.h"
 #include "ui-input.h"
 #include "ui-menu.h"
 #include "ui-term.h"
@@ -71,6 +72,29 @@ static void step_dir(int key)
     player_place(cave, player, to);
     player->upkeep->update |= PU_UPDATE_VIEW | PU_MONSTERS;
     update_stuff(player);
+}
+
+/* Live play: print the game's messages as they happen (the message
+ * buffer wraps long before Recall lifts off).  The borg's own notes
+ * ("# ...") are kept only where they name the decision; consecutive
+ * repeats are folded. */
+static char live_last[256];
+static void live_message(game_event_type type, game_event_data *data, void *user)
+{
+    /* borg_note() stores its note and signals with no text. */
+    const char *m = data->message.msg ? data->message.msg : message_str(0);
+    if (!m || !*m) return;
+    if (m[0] == '#' && !strstr(m, "Resting for Recall") && !strstr(m, "Curing")
+        && !strstr(m, "Fleeing (") && !strstr(m, "Healing"))
+        return;
+    if (streq(m, live_last)) return;
+    my_strcpy(live_last, m, sizeof(live_last));
+    printf("MSG turn=%ld hp=%d %s\n", (long)turn, player->chp, m);
+}
+
+static int mode_live(void)
+{
+    return streq(mode, "live-cure") || streq(mode, "live-survivable");
 }
 
 static int mode_lethal(void)
@@ -117,6 +141,10 @@ int setup_tests(void **state)
         if (!hunter || !strstr(hunter->race->name, "hill giant")) { printf("SETUPFAIL hunter\n"); return 1; }
         if (!mflag_has(hunter->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL hunter visible\n"); return 1; }
     } else if (hunter) { printf("SETUPFAIL stray hunter\n"); return 1; }
+    if (mode_live()) {
+        struct monster *naga = square_monster(cave, loc(36, 12));
+        if (!naga || !streq(naga->race->name, "red naga")) { printf("SETUPFAIL naga\n"); return 1; }
+    }
     printf("LOADED mode=%s hp=%d/%d poison=%d recall=%d depth=%d\n",
            mode, player->chp, player->mhp, player->timed[TMD_POISONED],
            player->word_recall, player->depth);
@@ -142,6 +170,50 @@ static int scenario_recall_wait(void *state)
 {
     keycode_t keys[64];
     if (!borg.goal.recalling) { printf("SETUPFAIL recalling=%d\n", borg.goal.recalling); return 1; }
+
+    if (mode_live()) {
+        /* The live game: nothing staged after load.  The borg runs
+         * the way autoplay runs it - the game's own command loop
+         * (play_game: cmd_get_hook, then run_game_loop) with the borg
+         * feeding the keys through inkey_hack.  Poison, regeneration
+         * and the Recall countdown follow the engine's world ticks. */
+        int start_depth = player->depth, cmds = 0;
+        int last_hp = -1, last_pois = -1, last_rec = -1;
+        cmd_init();             /* the key-to-command table */
+        textui_input_init();    /* the input hooks */
+        cmd_get_hook = textui_get_cmd;
+        event_add_handler(EVENT_MESSAGE, live_message, NULL);
+        player->upkeep->playing = true;
+        Rand_state_init(6611);
+        while (!player->is_dead && player->upkeep->playing
+               && player->depth == start_depth && turn < 3000 && cmds < 100000) {
+            cmd_get_hook(CTX_GAME);
+            run_game_loop();
+            ++cmds;
+            if (player->chp != last_hp
+                || player->timed[TMD_POISONED] != last_pois
+                || player->word_recall / 10 != last_rec) {
+                printf("LIVE cmd=%d turn=%ld hp=%d poison=%d recall=%d fleeing=%d scary=%d\n",
+                       cmds, (long)turn, player->chp,
+                       player->timed[TMD_POISONED], player->word_recall,
+                       borg.goal.fleeing ? 1 : 0, borg.mon.scary ? 1 : 0);
+                last_hp = player->chp;
+                last_pois = player->timed[TMD_POISONED];
+                last_rec = player->word_recall / 10;
+            }
+        }
+        printf("STATE live cmds=%d died=%d killer=%s hp=%d poison=%d recall=%d depth=%d\n",
+               cmds, player->is_dead ? 1 : 0,
+               player->is_dead ? player->died_from : "-", player->chp,
+               player->timed[TMD_POISONED], player->word_recall,
+               player->depth);
+        printf("OUTCOME died=%d lifted=%d\n", player->is_dead ? 1 : 0,
+               (!player->is_dead && player->depth != start_depth) ? 1 : 0);
+        /* Corrected contract: with a cure in the pack, the poison in
+         * its veins must not kill it during the Recall wait. */
+        require(!player->is_dead);
+        ok;
+    }
 
     /* The recorded situation: the borg is fleeing the level and waiting
      * for the Recall it started.  While fleeing, borg_caution skips the
