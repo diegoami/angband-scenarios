@@ -85,6 +85,21 @@ static int mode_mage(const char *m)
     return streq(m, "shoot") || streq(m, "shoot-full");
 }
 
+/* What the health bar shows a player, in hit points: the game draws
+ * one star per tenth, at least one, rounded up (ui-display.c). */
+static int bar_power(const struct monster *mon)
+{
+    int pct, stars;
+    if (!mon->maxhp) return 0;
+    pct = 100L * mon->hp / mon->maxhp;
+    stars = (pct < 10) ? 1 : (pct < 90) ? (pct / 10 + 1) : 10;
+    return (mon->maxhp * stars * 10) / 100;
+}
+static int power_ok(const borg_kill *kill, const struct monster *mon)
+{
+    return kill->power == bar_power(mon) && kill->power >= mon->hp;
+}
+
 int setup_tests(void **state)
 {
     const char *profile  = getenv("SCENARIO_PROFILE");
@@ -291,8 +306,8 @@ static int scenario_kill_power(void *state)
         for (int i = 0; i < len; ++i)
             if (keys[i] == 'm')
                 cast = 1;
-        printf("STATE power_ok=%d borg_power=%d game_hp=%d acted=%d cast_spell=%d\n",
-               (kill->power == mon->hp) ? 1 : 0, kill->power, mon->hp,
+        printf("STATE power_ok=%d borg_power=%d bar_power=%d game_hp=%d acted=%d cast_spell=%d\n",
+               power_ok(kill, mon), kill->power, bar_power(mon), mon->hp,
                acted ? 1 : 0, cast);
         printf("OUTCOME acted=%d cast_spell=%d\n", acted ? 1 : 0, cast);
         /* Corrected contract: the borg casts the killing shot it can
@@ -317,13 +332,12 @@ static int scenario_kill_power(void *state)
         printf("MAPROW %s\n", row);
     }
     printf("MAPEND\n");
-    printf("STATE power_ok=%d borg_power=%d game_hp=%d\n",
-           (kill->power == mon->hp) ? 1 : 0, kill->power, mon->hp);
-    int power_ok = (kill->power == mon->hp) ? 1 : 0;
-    printf("OUTCOME power_ok=%d borg_power=%d\n", power_ok, kill->power);
-    /* Corrected contract: the tracked power equals the living monster's
-     * true hp on both tracking paths. */
-    require(power_ok == 1);
+    printf("STATE power_ok=%d borg_power=%d bar_power=%d game_hp=%d\n",
+           power_ok(kill, mon), kill->power, bar_power(mon), mon->hp);
+    printf("OUTCOME power_ok=%d borg_power=%d\n", power_ok(kill, mon), kill->power);
+    /* Corrected contract: on both tracking paths the tracked power is
+     * what the health bar shows, and never below the true hp. */
+    require(power_ok(kill, mon) == 1);
     ok;
 }
 

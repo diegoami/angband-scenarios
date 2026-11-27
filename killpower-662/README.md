@@ -23,16 +23,16 @@ sequence. The **tracked model** (`one`, `two`, `full`, `zero`) is a
 Warrior one grid from the eye under two production `borg_update()`
 passes, so both tracking paths run.
 
-| Case | Situation | Base (574b618c3) | Fix (f87b535af) |
+| Case | Situation | Base (574b618c3) | Fix (d13398c3f) |
 | --- | --- | --- | --- |
 | `cross` | mage travelling east, eye at 1 hp beside the path | walks the whole crossing — `6 6 6 6 6`, reaches the eye's grid, `cast=0`: **the shot never fires** (cap 0) | stops at x=11 and **casts** `*p366665maa5` (`cast=1`) — the eye dies on her route |
 | `cross-full` | mage travelling east, eye at full health | casts `*p366665maa5` at the same step | identical log (control) |
 | `shoot` | mage, eye at 1 hp, three grids east | finds nothing worth casting — `acted=0 keys=0`, `cast_spell=0` | fires Magic Missile `*p6665maa5`, `cast_spell=1`, cap 2 |
 | `shoot-full` | mage, eye at full health | fires the same shot | identical log (control) |
-| `one` | warrior, eye at 1 hp | tracked power 0, cap 0 (fails) | power 1, cap 2 |
-| `two` | warrior, eye at 2 hp | tracked power 1 (fails) | power 2, cap 4 |
+| `one` | warrior, eye at 1 hp (bar: 1 star) | tracked power 0, cap 0 (fails) | power 1, cap 2 |
+| `two` | warrior, eye at 2 hp (bar: 2 stars) | tracked power 1 (fails) | power 2, cap 4 |
 | `full` | warrior, full health | tracked correctly | identical log (control) |
-| `zero` | warrior, exactly 0 hp alive | tracked as 0 — the faithful reading | identical log (control) |
+| `zero` | warrior, exactly 0 hp alive (bar: 1 star) | tracked as 0 (fails) | power 1, the bar reading |
 
 The recorded game behind this (a Rust-port recording, quoted on the
 issue): the wounded eye sat beside a pathway the borg had to cross; the
@@ -58,16 +58,28 @@ Watch `DECISION` and `KILLINFO ... borg_power=... attack_cap=...` in
 sight, and a spell that always hits, and nothing is worth casting at
 zero damage — while on the fix the same bytes produce the cast
 (`*p6665maa5`). The
-`shoot-full`, `full` and `zero` logs are byte-identical between the
-builds.
+`shoot-full` and `full` logs are byte-identical between the builds.
 
 Watch `TURN` and `OUTCOME` in `logs/observe-*-cross.log`: on the base
 the mage walks the whole crossing (`6 6 6 6 6`, `OUTCOME crossed=1
 cast=0`) and passes the eye within gaze range without firing; on the
 fix the same bytes stop her at x=11 for the cast (`*p366665maa5`,
 `OUTCOME crossed=0 cast=1`). The `shoot` pair shows the same decision
-in isolation, and the `shoot-full`, `full` and `zero` logs are
+in isolation, and the `shoot-full`, `full` and `cross-full` logs are
 byte-identical between the builds.
+
+**The contract (since d13398c3f).** Following review on
+angband/angband#6862, the fix estimates health from what a player can
+see: the percentage rounded the way the game draws the health bar
+(`ui-display.c`, one star per tenth, at least one). The observer
+derives that bar reading independently from the game's star formula
+(`bar_power`) and requires the tracked power to equal it and never be
+below the true hp, on both tracking paths. The bar always lies at or
+above the true percentage, so the estimate cannot read a living
+monster as 0 while it has 10+ max hp. Result `0fd586b713c6` in
+`out/killpower-662-bar/result.json`; the earlier true-hp fix
+(`f87b535af`, result `37f03c965757`) is the first commit of the same
+branch.
 
 Live play: load `cross`, press **Ctrl+Z**, confirm the borg warning,
 then **z** — on the fix the mage opens with Magic Missile at the wounded

@@ -2,7 +2,7 @@
   "issue": "https://github.com/diegoami/neo-angband-tracker/issues/662",
   "builds": {
     "base": "574b618c3bfec595f3503a58f8e488b1c4ae3a46",
-    "fix": "f87b535af3f35649704641dee887a0f161bb34b7"
+    "fix": "d13398c3f32e3253993c70b15bf5eb30c1a36dd1"
   },
   "borg_config": "753c2969f1c4fd445561332e5d2666bac7326112:docs/audit/c-reports/killpower-662/profile/borg.txt",
   "generator": "base",
@@ -144,15 +144,17 @@
       "save": "killpower662-zero.sav",
       "expect": {
         "base": {
-          "passed": 1,
+          "passed": 0,
           "matches": [
-            "^OUTCOME power_ok=1 borg_power=0$"
+            "^OUTCOME power_ok=0 borg_power=0$",
+            "STATE power_ok=0 borg_power=0 bar_power=1 game_hp=0$"
           ]
         },
         "fix": {
           "passed": 1,
           "matches": [
-            "^OUTCOME power_ok=1 borg_power=0$"
+            "^OUTCOME power_ok=1 borg_power=1$",
+            "STATE power_ok=1 borg_power=1 bar_power=1 game_hp=0$"
           ]
         }
       }
@@ -163,11 +165,6 @@
       "base",
       "fix",
       "full"
-    ],
-    [
-      "base",
-      "fix",
-      "zero"
     ],
     [
       "base",
