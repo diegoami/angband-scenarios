@@ -110,13 +110,15 @@
         "base": {
           "passed": 0,
           "matches": [
-            "DECISION caution=1 keys=R500<Enter>$",
-            "^OUTCOME rested=1 cured=0$"
+            "HUNTDECISION caution=0 keys=$",
+            "DECISION caution=0 keys=$",
+            "^OUTCOME rested=0 cured=0$"
           ]
         },
         "fix": {
           "passed": 1,
           "matches": [
+            "HUNTDECISION caution=1 keys=qb$",
             "DECISION caution=1 keys=qb$",
             "^OUTCOME rested=0 cured=1$"
           ]

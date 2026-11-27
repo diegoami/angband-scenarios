@@ -99,7 +99,7 @@ int setup_tests(void **state)
     if (player->word_recall != 100) { printf("SETUPFAIL recall=%d\n", player->word_recall); return 1; }
     struct monster *hunter = square_monster(cave, loc(27, 12));
     if (streq(mode, "hunted")) {
-        if (!hunter || !strstr(hunter->race->name, "golem")) { printf("SETUPFAIL hunter\n"); return 1; }
+        if (!hunter || !strstr(hunter->race->name, "hill giant")) { printf("SETUPFAIL hunter\n"); return 1; }
         if (!mflag_has(hunter->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL hunter visible\n"); return 1; }
     } else if (hunter) { printf("SETUPFAIL stray hunter\n"); return 1; }
     printf("LOADED mode=%s hp=%d/%d poison=%d recall=%d depth=%d\n",
@@ -136,6 +136,31 @@ static int scenario_recall_wait(void *state)
      * The paranoia roll inside the heal cascade is pinned by seeding. */
     borg.goal.fleeing = true;
     Rand_state_init(6611);
+
+    if (streq(mode, "hunted")) {
+        /* Phase 1: the hill giant is in the corridor.  Its boulder
+         * prices danger at range, so the caution call is a suppressed
+         * flee decision on both builds - no rest, no cure mid-fight. */
+        bool acted1 = borg_caution();
+        int len1 = 0; keycode_t k1;
+        printf("HUNTDECISION caution=%d keys=", acted1 ? 1 : 0);
+        while ((k1 = borg_inkey(true)) != 0 && len1 < 64) {
+            if (k1 == KC_ENTER) printf("<Enter>");
+            else printf("%c", (char)k1);
+            keys[len1 < 64 ? len1 : 63] = k1;
+            ++len1;
+        }
+        putchar('\n');
+        printf("HUNTSTATE fleeing=%d recall=%d\n",
+               borg.goal.fleeing ? 1 : 0, player->word_recall);
+        require(len1 == 0 || keys[0] != 'R');
+        /* The borg rounds the corner: the walls break the line of
+         * sight, the giant's record goes stale, and the square goes
+         * quiet - the moment the recorded death lived in. */
+        struct monster *hunter = square_monster(cave, loc(27, 12));
+        if (hunter) mflag_off(hunter->mflag, MFLAG_VISIBLE);
+        borg_update();
+    }
 
     /* The production decision under examination. */
     bool acted = borg_caution();

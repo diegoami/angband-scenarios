@@ -182,10 +182,13 @@ int setup_tests(void **state)
     }
     player->word_recall = 100;
     memorize_view();
-    /* The hunter: a stone golem - strong pure melee, speed 100, one
-     * step slower than the borg - seven grids east and closing. */
+    /* The hunter: a hill giant - strong melee AND a boulder it throws
+     * from range, so its danger is priced while it is still far away
+     * (a pure melee threat prices nothing until it is adjacent, and
+     * the borg just rests or stands its ground).  Speed 110: equal to
+     * the borg, so it keeps pace but never catches the runner. */
     if (mode_hunted()) {
-        struct monster *hunter = t_add_monster(cave, loc(27, 12), "stone golem");
+        struct monster *hunter = t_add_monster(cave, loc(27, 12), "hill giant");
         if (!hunter) { printf("SETUPFAIL hunter\n"); return 1; }
         mflag_on(hunter->mflag, MFLAG_AWARE);
         update_mon(hunter, cave, true);
