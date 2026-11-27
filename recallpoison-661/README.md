@@ -78,6 +78,33 @@ fork's post-recording flee-healing already prevents it. The decision
 flip itself is what the matrix pins: at the isolated first decision,
 base flees uncured, fix cures.
 
+**Staging notes for future hunts** (measured 2026-11-27, keep — these
+are four full iterations of dead ends):
+
+- A pure-melee hunter prices **zero danger at range**: the borg does
+  not flee, it rests, lets the hunter walk up, and trades blows. The
+  hunter needs a ranged attack (hill giant's boulder) for the flee to
+  fire while it is still far away.
+- A dead-end refuge corners the fleeing borg: the hunter (equal speed)
+  walks around the bend and melees it. Measured: killed by a hill
+  giant, turn 220, cure unused. The loop corridor removes the corner
+  death — the chase can run forever.
+- This engine's poison deals **1 damage per ten game turns**
+  (`process_world` is gated `turn % 10`; a player turn ≈ 10 game
+  ticks), so no poison timer can outrun regeneration: the recorded
+  death does not reproduce mechanically at this pin. Confirmed
+  identical between the base pin and current `angband/master`.
+- With **any cure in the pack**, the base build's full think loop
+  finds it by its second decision (its emergency paths — the
+  flee-healing the fork added after the recording). Measured with both
+  a Cure Critical and a Neutralize Poison, at two body sizes: cure at
+  turn 1-2, both builds survive. The only reproducible difference is
+  the first decision under fire: fix cures, base flees uncured — and
+  on a 2 hp body with a Neutralize Poison and an adjacent slower
+  golem, both builds then die to the golem's melee at the corner
+  (measured: hp −7 and −3 at turn 7). The decision flip is the
+  artifact; a live death is not, at this pin.
+
 `survivable` and `unpoisoned` rest in both builds in the matrix —
 waiting behavior where waiting is safe is unchanged.
 
