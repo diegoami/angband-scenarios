@@ -1,0 +1,105 @@
+{
+  "issue": "https://github.com/diegoami/neo-angband-tracker/issues/663",
+  "builds": {
+    "base": "574b618c3bfec595f3503a58f8e488b1c4ae3a46",
+    "fix": "91285793b7bc08d866c71884a223635ef28ce473"
+  },
+  "borg_config": "6d2c69f1790d917b3359f748dc5826c29b1faabb:docs/audit/c-reports/killspeed-663/profile/borg.txt",
+  "generator": "base",
+  "cases": {
+    "hasted-new": {
+      "save": "killspeed663-hasted-new.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "SPEED race=wild dog base=110 fast=1 slow=0 net=120 tracked=110 passes=1$",
+            "^DANGER at_eye=1 tracked_speed=110$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "SPEED race=wild dog base=110 fast=1 slow=0 net=120 tracked=120 passes=1$",
+            "^DANGER at_eye=2 tracked_speed=120$"
+          ]
+        }
+      }
+    },
+    "hasted-refresh": {
+      "save": "killspeed663-hasted-refresh.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "SPEED race=wild dog base=110 fast=1 slow=0 net=120 tracked=110 passes=2$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "SPEED race=wild dog base=110 fast=1 slow=0 net=120 tracked=120 passes=2$"
+          ]
+        }
+      }
+    },
+    "slowed": {
+      "save": "killspeed663-slowed.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "SPEED race=wild dog base=110 fast=0 slow=1 net=106 tracked=110 passes=1$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "SPEED race=wild dog base=110 fast=0 slow=1 net=106 tracked=106 passes=1$"
+          ]
+        }
+      }
+    },
+    "persists-offscreen": {
+      "save": "killspeed663-persists-offscreen.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "SPEED race=wild dog base=110 fast=1 slow=0 net=120 tracked=110 passes=2$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "SPEED race=wild dog base=110 fast=1 slow=0 net=120 tracked=120 passes=2$"
+          ]
+        }
+      }
+    },
+    "plain": {
+      "save": "killspeed663-plain.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "SPEED race=wild dog base=110 fast=0 slow=0 net=110 tracked=110 passes=1$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "SPEED race=wild dog base=110 fast=0 slow=0 net=110 tracked=110 passes=1$"
+          ]
+        }
+      }
+    }
+  },
+  "identical_logs": [
+    [
+      "base",
+      "fix",
+      "plain"
+    ]
+  ]
+}

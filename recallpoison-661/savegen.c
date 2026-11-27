@@ -1,0 +1,188 @@
+/* Scenario savegen for issue #661 (recallpoison-661).
+ *
+ * Stages the recorded Recall-wait state into a savefile, loaded later
+ * through the production loader: a Human Warrior, level 20, depth 5 on
+ * an open lit arena square with no monsters (a quiet square, danger 0),
+ * a wooden torch as the only light, a fixed low HP, an active poison
+ * timer, a Word of Recall already counting down (word_recall 20) and,
+ * for the cure mode, one Potion of Cure Critical Wounds in the pack.
+ *
+ * Modes (hp / poison timer / cure):
+ *  lethal-cure    7 / 40 / Cure Critical Wounds - the recorded D0017
+ *                 shape: the pending poison outdamages the HP before
+ *                 Recall lifts off, and a cure is in reach.
+ *  lethal-no-cure 7 / 40 / nothing - no cure exists.
+ *  boundary       8 / hp x decr / Cure Critical Wounds - the pending
+ *                 poison reaches HP exactly on the last tick before
+ *                 lift-off (decr = adj_con_fix(CON) + 1, the engine's
+ *                 own per-turn timer decay).
+ *  survivable     20 / 8 / Cure Critical Wounds - the poison cannot
+ *                 kill before lift-off: resting is right (control).
+ *  unpoisoned     7 / none / Cure Critical Wounds - the plain wait
+ *                 (control).
+ */
+#include "unit-test.h"
+#include "test-utils.h"
+#include "cave.h"
+#include "game-world.h"
+#include "init.h"
+#include "message.h"
+#include "object.h"
+#include "obj-gear.h"
+#include "obj-knowledge.h"
+#include "obj-make.h"
+#include "obj-pile.h"
+#include "obj-util.h"
+#include "player.h"
+#include "player-birth.h"
+#include "player-calcs.h"
+#include "player-timed.h"
+#include "player-util.h"
+#include "ui-input.h"
+#include "ui-term.h"
+#include "ui-prefs.h"
+#include "savefile.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static term screen;
+#define H 24
+#define W 40
+
+static char savepath[1024];
+static const char *mode;
+
+static int mode_hp(void)
+{
+    if (streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure")
+        || streq(mode, "unpoisoned"))
+        return 7;
+    if (streq(mode, "boundary")) return 8;
+    if (streq(mode, "survivable")) return 20;
+    return -2;
+}
+static int mode_poison(void)
+{
+    if (streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure"))
+        return 40;
+    if (streq(mode, "survivable"))
+        return 8;
+    return 0; /* unpoisoned; boundary computes its timer */
+}
+static int mode_cure(void)
+{
+    return !streq(mode, "lethal-no-cure");
+}
+
+static struct object *known_item(int tval, const char *name, int number)
+{
+    struct object *obj       = object_new();
+    struct object_kind *kind = lookup_kind(tval, lookup_sval(tval, name));
+    if (!kind) { fprintf(stderr, "MISSING KIND %s\n", name); quit("fixture item kind missing"); }
+    object_prep(obj, kind, 50, MAXIMISE);
+    obj->number = number;
+    obj->known = object_new();
+    object_set_base_known(player, obj);
+    object_flavor_aware(player, obj);
+    inven_carry(player, obj, false, false);
+    object_touch(player, obj);
+    player_know_object(player, obj);
+    return obj;
+}
+
+/* Memorize the level the way drawing it does, so the savefile keeps it. */
+static void memorize_view(void)
+{
+    struct grid_data g;
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x)
+            map_info(loc(x, y), &g);
+}
+
+int setup_tests(void **state)
+{
+    const char *profile  = getenv("SCENARIO_PROFILE");
+    const char *savename = getenv("SCENARIO_SAVE");
+    setvbuf(stdout, NULL, _IONBF, 0);
+    mode = getenv("SCENARIO_MODE");
+    if (!profile || !savename || !mode || mode_hp() == -2) return 1;
+    set_file_paths();
+    string_free(ANGBAND_DIR_USER); ANGBAND_DIR_USER = string_make(profile);
+    string_free(ANGBAND_DIR_SAVE); ANGBAND_DIR_SAVE = string_make(format("%s/save", profile));
+    string_free(ANGBAND_DIR_PANIC); ANGBAND_DIR_PANIC = string_make(format("%s/panic", profile));
+    string_free(ANGBAND_DIR_SCORES); ANGBAND_DIR_SCORES = string_make(format("%s/scores", profile));
+    string_free(ANGBAND_DIR_ARCHIVE); ANGBAND_DIR_ARCHIVE = string_make(format("%s/archive", profile));
+    if (!init_angband()) { printf("SETUPFAIL init\n"); return 1; }
+    create_needed_dirs();
+    Rand_quick = false; Rand_state_init(661);
+    if (!player_make_simple("Human", "Warrior", "RecallPoison661")) { printf("SETUPFAIL birth\n"); return 1; }
+    term_init(&screen, 198, 66, 256); Term_activate(&screen); angband_term[0] = &screen;
+    textui_prefs_init();
+    /* An open, lit arena floor; no monsters: a quiet square. */
+    cave = t_build_arena(H, W);
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x)
+            sqinfo_on(square(cave, loc(x, y))->info, SQUARE_GLOW);
+    player->cave = cave_new(H, W);
+    player_place(cave, player, loc(20, 12));
+    player->depth = player->max_depth = cave->depth = player->cave->depth = 5;
+    player_exp_gain(player, player_exp[18] * player->expfact / 100);
+    character_dungeon = true;
+    struct object *torch = known_item(TV_LIGHT, "Wooden Torch", 1);
+    torch->timeout = 4000;
+    inven_wield(torch, wield_slot(torch));
+    known_item(TV_FOOD, "Ration of Food", 5);
+    if (mode_cure())
+        known_item(TV_POTION, "Cure Critical Wounds", 1);
+    player->upkeep->update |= PU_BONUS | PU_HP | PU_MANA | PU_TORCH | PU_INVEN | PU_UPDATE_VIEW | PU_MONSTERS;
+    update_stuff(player);
+
+    /* The recorded state: low HP, an active poison timer, and a Recall
+     * already counting down (the engine rolls 15..35 world turns). */
+    player->chp = mode_hp();
+    if (streq(mode, "boundary")) {
+        int decr = adj_con_fix[player->state.stat_ind[STAT_CON]] + 1;
+        player_set_timed(player, TMD_POISONED, mode_hp() * decr, false, false);
+    } else if (mode_poison()) {
+        player_set_timed(player, TMD_POISONED, mode_poison(), false, false);
+    }
+    player->word_recall = 20;
+    memorize_view();
+    path_build(savepath, sizeof(savepath), ANGBAND_DIR_SAVE, savename);
+    return 0;
+}
+
+static int scenario_save(void *state)
+{
+    if (!savefile_save(savepath)) { printf("SETUPFAIL save\n"); return 1; }
+    printf("SAVED %s mode=%s class=%s clevel=%d hp=%d poison=%d recall=%d depth=%d cure=%d\n",
+           savepath, mode, player->class->name, player->lev, player->chp,
+           player->timed[TMD_POISONED], player->word_recall, player->depth,
+           mode_cure());
+    printf("MAP The saved level: @ = the player, alone on a quiet lit square\n");
+    for (int y = 0; y < cave->height; ++y) {
+        char row[256];
+        int x;
+        for (x = 0; x < cave->width && x < 255; ++x) {
+            struct loc grid = loc(x, y);
+            wchar_t c = f_info[square(cave, grid)->feat].d_char;
+            if (loc_eq(grid, player->grid)) c = L'@';
+            row[x] = (c > 31 && c < 127) ? (char)c : '?';
+        }
+        row[x] = 0;
+        printf("MAPROW %s\n", row);
+    }
+    printf("MAPEND\n");
+    require(file_exists(savepath));
+    ok;
+}
+
+int teardown_tests(void *state)
+{
+    textui_prefs_free();
+    cleanup_angband(); term_nuke(&screen); angband_term[0] = NULL; return 0;
+}
+
+const char *suite_name = "native-c/recallpoison-661-savegen";
+struct test tests[] = {{"save_written", scenario_save}, {NULL, NULL}};

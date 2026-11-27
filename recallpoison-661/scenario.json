@@ -1,0 +1,112 @@
+{
+  "issue": "https://github.com/diegoami/neo-angband-tracker/issues/661",
+  "builds": {
+    "base": "574b618c3bfec595f3503a58f8e488b1c4ae3a46",
+    "fix": "1128bd316f0a62a840e08134cdb8112464f849a8"
+  },
+  "borg_config": "166643b3b649bc2a14eddae3a83bc0b01d89cfef:docs/audit/c-reports/recallpoison-661/profile/borg.txt",
+  "generator": "base",
+  "cases": {
+    "lethal-cure": {
+      "save": "recallpoison661-lethal-cure.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "DECISION caution=1 keys=R500<Enter>$",
+            "^OUTCOME rested=1 cured=0$",
+            "STATE hp=7 poison=40 recall=20 decr=3 pending=14 rested=1 cured=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "DECISION caution=1 keys=qb$",
+            "^OUTCOME rested=0 cured=1$",
+            "STATE hp=7 poison=40 recall=20 decr=3 pending=14 rested=0 cured=1$"
+          ]
+        }
+      }
+    },
+    "lethal-no-cure": {
+      "save": "recallpoison661-lethal-no-cure.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "DECISION caution=1 keys=R500<Enter>$",
+            "^OUTCOME rested=1 cured=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "DECISION caution=0 keys=$",
+            "^OUTCOME rested=0 cured=0$"
+          ]
+        }
+      }
+    },
+    "boundary": {
+      "save": "recallpoison661-boundary.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "DECISION caution=1 keys=R500<Enter>$",
+            "STATE hp=8 poison=24 recall=20 decr=3 pending=8 rested=1 cured=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "DECISION caution=1 keys=qb$",
+            "STATE hp=8 poison=24 recall=20 decr=3 pending=8 rested=0 cured=1$"
+          ]
+        }
+      }
+    },
+    "survivable": {
+      "save": "recallpoison661-survivable.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "DECISION caution=1 keys=R500<Enter>$",
+            "^OUTCOME rested=1 cured=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "DECISION caution=1 keys=R500<Enter>$",
+            "^OUTCOME rested=1 cured=0$"
+          ]
+        }
+      }
+    },
+    "unpoisoned": {
+      "save": "recallpoison661-unpoisoned.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "DECISION caution=1 keys=R500<Enter>$",
+            "^OUTCOME rested=1 cured=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "DECISION caution=1 keys=R500<Enter>$",
+            "^OUTCOME rested=1 cured=0$"
+          ]
+        }
+      }
+    }
+  },
+  "identical_logs": [
+    ["base", "fix", "survivable"],
+    ["base", "fix", "unpoisoned"]
+  ]
+}

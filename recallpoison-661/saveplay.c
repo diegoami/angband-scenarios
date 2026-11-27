@@ -1,0 +1,181 @@
+/* Scenario saveplay for issue #661 (recallpoison-661).
+ *
+ * Loads the staged savefile through the production loader and replays
+ * the decision the recorded death turned on: a poisoned borg fleeing
+ * the level with a Recall already counting down, on a quiet square.
+ * While fleeing, borg_caution() skips the standing heal cascade and
+ * reaches the rest-for-Recall branch - on the original commit that
+ * branch never compares the pending poison damage (one point per world
+ * turn, the timer decaying by adj_con_fix(CON) + 1 per turn, lift-off
+ * after player->word_recall turns) with the current HP, so the borg
+ * rests ('R 500') and the poison kills it before lift-off.  The
+ * corrected borg refuses the rest and spends the turn curing ('q') or
+ * moving on.
+ *
+ * The fleeing goal is staged after the arrival update: the arrival
+ * pass is the game's new-level reset and wipes goal flags.
+ */
+#include "unit-test.h"
+#include "test-utils.h"
+#include "cave.h"
+#include "game-world.h"
+#include "init.h"
+#include "message.h"
+#include "object.h"
+#include "obj-gear.h"
+#include "obj-knowledge.h"
+#include "obj-make.h"
+#include "obj-pile.h"
+#include "obj-util.h"
+#include "player.h"
+#include "player-birth.h"
+#include "player-calcs.h"
+#include "player-timed.h"
+#include "player-util.h"
+#include "ui-input.h"
+#include "ui-term.h"
+#include "ui-prefs.h"
+#include "savefile.h"
+#include "borg/borg-cave.h"
+#include "borg/borg-cave-util.h"
+#include "borg/borg-cave-view.h"
+#include "borg/borg-caution.h"
+#include "borg/borg-flow-stairs.h"
+#include "borg/borg-init.h"
+#include "borg/borg-inventory.h"
+#include "borg/borg-io.h"
+#include "borg/borg-item.h"
+#include "borg/borg-think.h"
+#include "borg/borg-trait.h"
+#include "borg/borg-update.h"
+#include "borg/borg.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static term screen;
+static char savepath[1024];
+static const char *mode;
+
+static int mode_lethal(void)
+{
+    return streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure")
+        || streq(mode, "boundary");
+}
+static int mode_cure_expected(void)
+{
+    return streq(mode, "lethal-cure") || streq(mode, "boundary")
+        || streq(mode, "survivable") || streq(mode, "unpoisoned");
+}
+
+int setup_tests(void **state)
+{
+    const char *profile  = getenv("SCENARIO_PROFILE");
+    const char *savename = getenv("SCENARIO_SAVE");
+    setvbuf(stdout, NULL, _IONBF, 0);
+    mode = getenv("SCENARIO_MODE");
+    if (!profile || !savename || !mode) return 1;
+    set_file_paths();
+    string_free(ANGBAND_DIR_USER); ANGBAND_DIR_USER = string_make(profile);
+    string_free(ANGBAND_DIR_SAVE); ANGBAND_DIR_SAVE = string_make(format("%s/save", profile));
+    string_free(ANGBAND_DIR_PANIC); ANGBAND_DIR_PANIC = string_make(format("%s/panic", profile));
+    string_free(ANGBAND_DIR_SCORES); ANGBAND_DIR_SCORES = string_make(format("%s/scores", profile));
+    string_free(ANGBAND_DIR_ARCHIVE); ANGBAND_DIR_ARCHIVE = string_make(format("%s/archive", profile));
+    if (!init_angband()) { printf("SETUPFAIL init\n"); return 1; }
+    create_needed_dirs();
+    term_init(&screen, 198, 66, 256); Term_activate(&screen); angband_term[0] = &screen;
+    textui_prefs_init();
+    path_build(savepath, sizeof(savepath), ANGBAND_DIR_SAVE, savename);
+    if (!savefile_load(savepath, false)) { printf("SETUPFAIL load\n"); return 1; }
+    require(character_dungeon);
+    /* Production post-load setup (the game's own sequence). */
+    on_new_level();
+    player->upkeep->update |= PU_UPDATE_VIEW | PU_MONSTERS;
+    update_stuff(player);
+    /* Sanity: the loaded state is the staged one. */
+    if (player->depth != 5) { printf("SETUPFAIL depth=%d\n", player->depth); return 1; }
+    if (!loc_eq(player->grid, loc(20, 12))) { printf("SETUPFAIL player=(%d,%d)\n", player->grid.x, player->grid.y); return 1; }
+    if (player->word_recall != 20) { printf("SETUPFAIL recall=%d\n", player->word_recall); return 1; }
+    printf("LOADED mode=%s hp=%d/%d poison=%d recall=%d depth=%d\n",
+           mode, player->chp, player->mhp, player->timed[TMD_POISONED],
+           player->word_recall, player->depth);
+    /* The borg's real activation path. */
+    borg_rand_local = 1000; borg_init();
+    if (borg_init_failure || borg_cfg[BORG_CHEAT_DEATH] || OPT(player, cheat_live)) { printf("SETUPFAIL borg\n"); return 1; }
+    borg.c = player->grid;
+    borg.status.active = true;
+    borg.ready_morgoth = 0;
+    borg.time.level = borg.time.town = borg.time.now;
+    borg_do_spell = true;
+    borg_equipment(); borg_inventory(); borg_notice(true);
+    borg_alloc_detection();
+    borg.avoidance = player->chp;
+    /* The arrival pass (new-level reset); it populates
+     * borg.goal.recalling from player->word_recall. */
+    borg_update();
+    borg_update_entrypoint(true);
+    return 0;
+}
+
+static int scenario_recall_wait(void *state)
+{
+    keycode_t keys[64];
+    if (!borg.goal.recalling) { printf("SETUPFAIL recalling=%d\n", borg.goal.recalling); return 1; }
+
+    /* The recorded situation: the borg is fleeing the level and waiting
+     * for the Recall it started.  While fleeing, borg_caution skips the
+     * standing heal cascade and reaches the rest-for-Recall branch -
+     * exactly the path the recorded death took.  (The arrival update
+     * resets the fleeing goal, so it is staged here, after that pass.)
+     * The paranoia roll inside the heal cascade is pinned by seeding. */
+    borg.goal.fleeing = true;
+    Rand_state_init(6611);
+
+    /* The production decision under examination. */
+    bool acted = borg_caution();
+    int len = 0; keycode_t key;
+    printf("DECISION caution=%d keys=", acted ? 1 : 0);
+    while ((key = borg_inkey(true)) != 0 && len < 64) {
+        if (key == KC_ENTER) printf("<Enter>");
+        else printf("%c", (char)key);
+        keys[len++] = key;
+    }
+    putchar('\n');
+
+    int rested = (len == 5 && keys[0] == 'R');
+    int cured  = (len >= 2 && keys[0] == 'q');
+    int poison = player->timed[TMD_POISONED];
+    int word   = player->word_recall;
+    int decr   = adj_con_fix[player->state.stat_ind[STAT_CON]] + 1;
+    int turns  = (poison + decr - 1) / decr;
+    int pending = (turns < word) ? turns : word;
+    printf("STATE hp=%d poison=%d recall=%d decr=%d pending=%d rested=%d cured=%d\n",
+           borg.trait[BI_CURHP], poison, word, decr, pending, rested, cured);
+    printf("OUTCOME rested=%d cured=%d\n", rested, cured);
+
+    if (mode_lethal()) {
+        /* The pending poison reaches the current HP before lift-off:
+         * resting is death; the borg must cure when it can and must
+         * never rest here. */
+        require(pending >= borg.trait[BI_CURHP]);
+        require(rested == 0);
+        if (!streq(mode, "lethal-no-cure"))
+            require(cured == 1);
+    } else {
+        /* Controls: the poison cannot kill before lift-off (or there
+         * is none) - resting for Recall is the right decision. */
+        require(rested == 1);
+        require(mode_cure_expected());
+    }
+    ok;
+}
+
+int teardown_tests(void *state)
+{
+    borg_update_entrypoint(false);
+    textui_prefs_free();
+    cleanup_angband(); term_nuke(&screen); angband_term[0] = NULL; return 0;
+}
+
+const char *suite_name = "native-c/recallpoison-661-saveplay";
+struct test tests[] = {{"recall_wait_respects_pending_poison", scenario_recall_wait}, {NULL, NULL}};
