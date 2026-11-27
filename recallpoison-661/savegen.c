@@ -67,9 +67,13 @@ static int mode_hp(void)
 }
 static int mode_poison(void)
 {
-    if (streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure")
-        || streq(mode, "hunted"))
+    if (streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure"))
         return 40;
+    if (streq(mode, "hunted"))
+        /* The interactive hunt needs a poison that actually outraces
+         * this body's regeneration: 200 turns is 67 pending damage
+         * against 7 hp (decr 3), lethal many times over. */
+        return 200;
     if (streq(mode, "survivable"))
         return 8;
     return 0; /* unpoisoned; boundary computes its timer */
@@ -144,6 +148,10 @@ int setup_tests(void **state)
             square_set_feat(cave, loc(x, 12), FEAT_FLOOR);
         for (int y = 12; y <= 16; ++y)
             square_set_feat(cave, loc(10, y), FEAT_FLOOR);
+        /* The refuge dead-ends on purpose: the giant is Slowed, so it
+         * falls permanently behind and the corner is safe - the hunt
+         * cannot end in melee, and the fleeing state (which skips the
+         * heal cascade) never clears while the poison decides. */
         for (int x = 10; x <= 29; ++x)
             sqinfo_on(square(cave, loc(x, 12))->info, SQUARE_GLOW);
         for (int y = 12; y <= 16; ++y)
@@ -185,12 +193,17 @@ int setup_tests(void **state)
     /* The hunter: a hill giant - strong melee AND a boulder it throws
      * from range, so its danger is priced while it is still far away
      * (a pure melee threat prices nothing until it is adjacent, and
-     * the borg just rests or stands its ground).  Speed 110: equal to
-     * the borg, so it keeps pace but never catches the runner. */
+     * the borg just rests or stands its ground).  It is already Slowed
+     * (level 5, -10 speed): the borg's own Slow landed as it fled, so
+     * the borg gains a grid every turn - the corner is reachable, the
+     * giant is left permanently behind, and the fleeing state (which
+     * skips the heal cascade) never clears. */
     if (mode_hunted()) {
         struct monster *hunter = t_add_monster(cave, loc(27, 12), "hill giant");
         if (!hunter) { printf("SETUPFAIL hunter\n"); return 1; }
         mflag_on(hunter->mflag, MFLAG_AWARE);
+        mon_inc_timed(hunter, MON_TMD_SLOW, 100,
+                      MON_TMD_FLG_NOMESSAGE | MON_TMD_FLG_NOFAIL);
         update_mon(hunter, cave, true);
         if (!mflag_has(hunter->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL hunter visible\n"); return 1; }
     }

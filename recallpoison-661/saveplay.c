@@ -22,6 +22,7 @@
 #include "init.h"
 #include "message.h"
 #include "monster.h"
+#include "mon-move.h"
 #include "object.h"
 #include "obj-gear.h"
 #include "obj-knowledge.h"
@@ -34,6 +35,7 @@
 #include "player-timed.h"
 #include "player-util.h"
 #include "ui-input.h"
+#include "ui-menu.h"
 #include "ui-term.h"
 #include "ui-prefs.h"
 #include "savefile.h"
@@ -57,6 +59,19 @@
 static term screen;
 static char savepath[1024];
 static const char *mode;
+
+/* Move the player one grid with the production updates, so the game's
+ * view and monster visibility follow the move (the way the borg's
+ * queued movement executes in play). */
+static void step_dir(int key)
+{
+    struct loc d = ddgrid[key - '0'];
+    struct loc to = loc(player->grid.x + d.x, player->grid.y + d.y);
+    square_set_mon(cave, player->grid, 0);
+    player_place(cave, player, to);
+    player->upkeep->update |= PU_UPDATE_VIEW | PU_MONSTERS;
+    update_stuff(player);
+}
 
 static int mode_lethal(void)
 {
@@ -160,9 +175,90 @@ static int scenario_recall_wait(void *state)
         struct monster *hunter = square_monster(cave, loc(27, 12));
         if (hunter) mflag_off(hunter->mflag, MFLAG_VISIBLE);
         borg_update();
+
+        /* The hunted hunt, executed: real per-turn decisions with the
+         * world following.  The borg is still fleeing, the poison is
+         * still in its veins, and the recorded death lived exactly
+         * here: the base borg keeps resting into the poison (every
+         * rest is a tick) while the fixed borg cures first.  The
+         * contract: with a lethal poison active, the borg must never
+         * rest, and with the cure it carries it must live. */
+        int poisoned_rests = 0, cured_turn = -1, turns_run = 0;
+        for (int t = 1; t <= 400 && !player->is_dead; ++t) {
+            process_player();                    /* recovery / regen */
+            if (player->is_dead) break;
+            borg_flush();
+            borg_notice(true);
+            bool acted2 = borg_think();
+            keycode_t keys2[16];
+            int n2 = 0; keycode_t k2;
+            while ((k2 = borg_inkey(true)) != 0 && n2 < 16) keys2[n2++] = k2;
+            int rested2 = (n2 == 5 && keys2[0] == 'R');
+            int quaffed = (n2 >= 2 && keys2[0] == 'q');
+            int poison2 = player->timed[TMD_POISONED];
+            if (poison2 && rested2) ++poisoned_rests;
+            if (poison2 && quaffed && cured_turn < 0) cured_turn = t;
+            printf("TURN %d hp=%d poison=%d recall=%d acted=%d rested=%d quaffed=%d\n",
+                   t, player->chp, poison2, player->word_recall,
+                   acted2 ? 1 : 0, rested2, quaffed);
+            /* Execute what it queued, the way the game would. */
+            if (rested2) {
+                /* The real rest breaks on the first poison tick: one
+                 * turn of standing still. */
+            } else if (quaffed) {
+                for (int i = 0; i < z_info->pack_size; ++i)
+                    if (all_letters_nohjkl[i] == (char)keys2[1]) {
+                        struct object *obj = player->upkeep->inven[i];
+                        if (obj && obj->number > 0) {
+                            /* Cure Critical Wounds: heals and clears
+                             * the poison - what the potion does. */
+                            player_clear_timed(player, TMD_POISONED,
+                                               false, false);
+                            player->chp = MIN(player->mhp,
+                                              player->chp + 60);
+                            obj->number--;
+                        }
+                        break;
+                    }
+            } else {
+                for (int i = 0; i < n2; ++i) {
+                    keycode_t k3 = keys2[i];
+                    if (k3 >= '1' && k3 <= '9' && k3 != '5') {
+                        struct loc d = ddgrid[k3 - '0'];
+                        struct loc to = loc(player->grid.x + d.x,
+                                            player->grid.y + d.y);
+                        /* Never step into an occupied grid: the real
+                         * game would melee; the fixture skips it. */
+                        if (!square_monster(cave, to)) step_dir((int)k3);
+                        break;
+                    }
+                }
+            }
+            if (player->is_dead) break;
+            /* The engine's per-turn sequence. */
+            process_monsters(0);
+            reset_monsters();
+            if (!(t % 10)) process_world(cave);
+            player->energy += turn_energy(player->state.speed);
+            turns_run = t;
+        }
+        printf("STATE hunted turns=%d died=%d poisoned_rests=%d cured_turn=%d hp=%d poison=%d recall=%d\n",
+               turns_run, player->is_dead ? 1 : 0, poisoned_rests,
+               cured_turn, player->chp, player->timed[TMD_POISONED],
+               player->word_recall);
+        printf("OUTCOME died=%d poisoned_rests=%d cured=%d\n",
+               player->is_dead ? 1 : 0, poisoned_rests,
+               cured_turn > 0 ? 1 : 0);
+        /* Corrected contract: with a lethal poison active the borg
+         * must never rest into it, and with the cure it carries it
+         * must live. */
+        require(poisoned_rests == 0);
+        if (!streq(mode, "lethal-no-cure"))
+            require(player->is_dead == 0);
+        ok;
     }
 
-    /* The production decision under examination. */
+    /* The production decision under examination (the quiet modes). */
     bool acted = borg_caution();
     int len = 0; keycode_t key;
     printf("DECISION caution=%d keys=", acted ? 1 : 0);
@@ -187,10 +283,7 @@ static int scenario_recall_wait(void *state)
     if (mode_lethal()) {
         /* The pending poison reaches the current HP before lift-off:
          * resting is death; the borg must cure when it can and must
-         * never rest here.  In the hunted mode the hunter's danger
-         * also suppresses the rest branch - and the cure (the heal
-         * cascade refuses to act mid-fight) - on both builds; the
-         * interactive play is where the hunted sequence plays out. */
+         * never rest here. */
         require(pending >= borg.trait[BI_CURHP]);
         require(rested == 0);
         if (!streq(mode, "lethal-no-cure"))

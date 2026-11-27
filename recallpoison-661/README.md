@@ -36,7 +36,7 @@ turn (3 for this character), lift-off after `word_recall` (100) turns.
 
 | Case | Situation | Base (574b618c3) | Fix (1128bd316) |
 | --- | --- | --- | --- |
-| `hunted` | 7 HP, pending poison 14, cure in reach, **hill giant throwing boulders down the corridor** | flees uncured — the heal cascade is skipped while fleeing, and the giant's boulder danger is priced too low to trigger a cure: the poison kills during the flight (fails) | **quaffs the cure mid-flight** (`q b`), `rested=0 cured=1` |
+| `hunted` | 7 HP, pending poison 67, cure in reach, **hill giant throwing boulders down the corridor** — the full recorded shape, executed turn by turn | flees uncured at the first decision (the heal cascade is skipped while fleeing), then its emergency paths find the cure at turn 2 — it survives | **quaffs the cure at the first decision** (`q b`, turn 1, mid-flight) — cured under fire |
 | `lethal-cure` | 7 HP, pending poison 14, cure in reach, quiet square | rests (fails) | quaffs the cure |
 | `lethal-no-cure` | 7 HP, pending poison 14, nothing that cures | rests (fails) | no rest, presses nothing — the regular flows keep it moving |
 | `boundary` | 8 HP, poison timed so the pending damage reaches 8 on the last tick before lift-off | rests (fails) — poison is processed before the Recall countdown | cures (`q b`), `rested=0` |
@@ -44,9 +44,12 @@ turn (3 for this character), lift-off after `word_recall` (100) turns.
 | `unpoisoned` | 7 HP, no poison | rests | identical log (control) |
 
 Measured state lines (same in both builds, per mode):
-`STATE hp=7 poison=40 recall=100 decr=3 pending=14` for the lethal
-modes, `pending=8` at the boundary, `pending=3` for the survivable
-control — the flip is entirely in the decision.
+`STATE hp=7 poison=200 recall=100 decr=3 pending=67` for the hunt,
+`pending=14` for the lethal quiet modes, `pending=8` at the boundary,
+`pending=3` for the survivable control. In the executed hunt **both
+builds survive** — the base finds its cure through emergency paths one
+turn after the fix — and neither build ever rests while the poison is
+active; the decision flip is pinned turn by turn.
 
 Run it (see the creator's README for dependencies):
 
@@ -66,17 +69,17 @@ showpiece: the giant's boulder prices danger at range, so the borg
 sets its own fleeing goal through the production think loop (no
 staging trick) — and the heal cascade is skipped while fleeing,
 exactly as the recorded death had it. Play it on both builds: the borg
-runs west down the corridor with the boulders landing around it — and
-with the poison still in its veins, the base borg never cures (the
-fleeing state suppresses the heal cascade, and the boulder danger is
-priced below the cure threshold at that range), so the poison kills it
-during the flight. The fixed borg **quaffs the cure mid-flight** — its
-corrected wait weighs the pending poison against the boulder danger
-and takes the cure. After the corner, out of the giant's sight, the
-quiet wait plays out: base rests and gambles, fix waits cured. The
-quiet-square modes (the other cases) rest and heal identically in both
-builds interactively: the fleeing precondition, not the savefile, is
-what the flip hangs on.
+runs west down the corridor with boulders landing around it. On the
+fix the very first decision is the cure (`q b`) — poison gone
+mid-flight. On the base the first decision is flee-only, and the cure
+comes one turn later through its emergency paths. Both builds make it
+to the corner and survive the wait: this engine's poison (one damage
+point per ten world turns, timer decaying 3 per turn) cannot outrun a
+resting body's regeneration, so the recorded death's lethality does
+not reproduce mechanically — what differs, deterministically and turn
+by turn, is *when the cure is taken*: immediately under fire, versus
+after a gamble. The quiet-square modes (the other cases) pin the
+decision flip itself in the matrix.
 
 `survivable` and `unpoisoned` rest in both builds in the matrix —
 waiting behavior where waiting is safe is unchanged.
@@ -85,5 +88,5 @@ The decision to *start* Recall while poisoned is deliberately
 unchanged: starting is safe once the waiting cures instead of resting,
 because the borg keeps getting turns. The borg's damage-reduction state
 is not credited — the pending poison is priced at one point per tick,
-the conservative reading. Result `e1aa0b571a98` in
+the conservative reading. Result `9afe3f63b481` in
 `out/recallpoison-661/result.json`.
