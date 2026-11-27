@@ -2,7 +2,7 @@
   "issue": "https://github.com/diegoami/neo-angband-tracker/issues/661",
   "builds": {
     "base": "574b618c3bfec595f3503a58f8e488b1c4ae3a46",
-    "fix": "1128bd316f0a62a840e08134cdb8112464f849a8"
+    "fix": "2a284c606f3b9bcdd63ca754ca44aecf94cab24e"
   },
   "borg_config": "166643b3b649bc2a14eddae3a83bc0b01d89cfef:docs/audit/c-reports/recallpoison-661/profile/borg.txt",
   "generator": "base",

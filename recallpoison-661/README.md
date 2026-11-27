@@ -34,7 +34,7 @@ The pending poison is priced the way the engine ticks it: one damage
 point per world turn, the timer decaying by `adj_con_fix(CON) + 1` per
 turn (3 for this character), lift-off after `word_recall` (100) turns.
 
-| Case | Situation | Base (574b618c3) | Fix (1128bd316) |
+| Case | Situation | Base (574b618c3) | Fix (2a284c606) |
 | --- | --- | --- | --- |
 | `live-cure` | 7 HP, poison 40, **Neutralize Poison** in the pack, a **sleeping red naga** 16 grids away — nothing staged after load, the **real game loop** runs until death or lift-off | flees (scary guy), **rests for Recall into the poison every turn — dies of poison at game turn 80** (8 player turns), cure unused, Recall still at 93 | **cures at turn 1** (`# Curing.`), rests, fights off the naga when it wakes, **Recall lifts off** at turn 1000 |
 | `live-survivable` | 20 HP, poison 8, same level, real game loop | rests through the poison, lifts off | identical log (control) |
@@ -65,8 +65,8 @@ Then play it:
 ```sh
 python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 base lethal-cure
 python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 fix  lethal-cure
-python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 base live-cure
-python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 fix  live-cure
+python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661-r3 base live-cure
+python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661-r3 fix  live-cure
 ```
 
 **The live case.** `live-cure` stages nothing after load. The observer
@@ -155,5 +155,5 @@ The decision to *start* Recall while poisoned is deliberately
 unchanged: starting is safe once the waiting cures instead of resting,
 because the borg keeps getting turns. The borg's damage-reduction state
 is not credited — the pending poison is priced at one point per tick,
-the conservative reading. Result `aedc7a497bb5` (16/16 observations, three byte-identical
-controls) in `out/recallpoison-661-live/result.json`.
+the conservative reading. Result `746c0cf7fbf2` (16/16 observations, three byte-identical
+controls) in `out/recallpoison-661-r3/result.json`.
