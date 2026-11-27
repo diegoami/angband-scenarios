@@ -6,13 +6,13 @@
  * grids east - awake, visible, out of melee reach - with the mode's
  * timed state applied through the production mon_inc_timed().
  *
- * Modes (the eye's timed state at save time):
+ * Modes (the monster's timed state at save time):
  *  hasted-new        Monster Haste - the first tracking pass after the
  *                    load must read the net speed (+10).
  *  hasted-refresh    no timed state - the play pass applies the haste
  *                    and refreshes the existing record.
  *  slowed            Monster Slow (one effect level): net -2 x level.
- *  persists-offscreen Monster Haste - the play pass takes the eye out
+ *  persists-offscreen Monster Haste - the play pass takes the monster out
  *                    of sight and checks the last observation persists.
  *  plain             no timed state (control, byte-identical).
  */
@@ -47,15 +47,46 @@
 static term screen;
 #define H 24
 #define W 40
-#define EYE_X 23
+#define PLAYER_X 20
 #define EYE_Y 12
 
 static char savepath[1024];
 static const char *mode;
 
+static bool live_case(void)
+{
+    return prefix(mode, "live-");
+}
+
+static bool hunt_case(void)
+{
+    return prefix(mode, "hunt-");
+}
+
+/* Exploration knobs for the hunt modes; the defaults are the pinned
+ * case (KS_RACE, KS_LEVEL, KS_DIST, KS_HP, KS_STAIR, KS_CLW, KS_PHASE,
+ * KS_SEED). Leave them unset for the manifest run. */
+static int hunt_env(const char *name, int def)
+{
+    const char *v = getenv(name);
+    return v ? atoi(v) : def;
+}
+static const char *hunt_race(void)
+{
+    const char *v = getenv("KS_RACE");
+    return v ? v : "giant spider";
+}
+
+static int monster_x(void)
+{
+    if (hunt_case()) return PLAYER_X + hunt_env("KS_DIST", 6);
+    return PLAYER_X + (live_case() ? 1 : 3);
+}
+
 static int mode_hasted(void)
 {
-    return streq(mode, "hasted-new") || streq(mode, "persists-offscreen");
+    return streq(mode, "hasted-new") || streq(mode, "persists-offscreen") || streq(mode, "live-hasted")
+        || streq(mode, "hunt-hasted");
 }
 
 static struct object *known_item(int tval, const char *name, int number)
@@ -110,46 +141,68 @@ int setup_tests(void **state)
     player->cave = cave_new(H, W);
     player_place(cave, player, loc(20, EYE_Y));
     player->depth = player->max_depth = cave->depth = player->cave->depth = 5;
-    player_exp_gain(player, player_exp[18] * player->expfact / 100);
+    if (hunt_case())
+        player_exp_gain(player, player_exp[hunt_env("KS_LEVEL", 12) - 2] * player->expfact / 100);
+    else if (!live_case())
+        player_exp_gain(player, player_exp[18] * player->expfact / 100);
     character_dungeon = true;
     struct object *torch = known_item(TV_LIGHT, "Wooden Torch", 1);
     torch->timeout = 4000;
     inven_wield(torch, wield_slot(torch));
     known_item(TV_FOOD, "Ration of Food", 5);
+    if (hunt_case()) {
+        /* An ordinary kit for the depth: the borg will not stay at
+         * depth 5 without cure potions ("not prep for current level"). */
+        known_item(TV_POTION, "Cure Light Wounds", hunt_env("KS_CLW", 5));
+        known_item(TV_SCROLL, "Phase Door", hunt_env("KS_PHASE", 5));
+    }
     player->upkeep->update |= PU_BONUS | PU_HP | PU_MANA | PU_TORCH | PU_INVEN | PU_UPDATE_VIEW | PU_MONSTERS;
     update_stuff(player);
     player->chp = player->mhp;
+    if (hunt_case() && getenv("KS_HP")) player->chp = hunt_env("KS_HP", player->mhp);
     memorize_view();
+    if (live_case()) turn = 700;
     /* The wild dog: stock race, awake, visible, out of melee
      * reach, with the mode's timed state. */
-    struct monster *mon = t_add_monster(cave, loc(EYE_X, EYE_Y), "wild dog");
+    if (live_case()) square_set_feat(cave, loc(16, EYE_Y), FEAT_LESS);
+    if (hunt_case()) { turn = 700; square_set_feat(cave, loc(PLAYER_X - hunt_env("KS_STAIR", 3), EYE_Y), FEAT_LESS); }
+    const bool shriek = streq(mode, "shriek");
+    struct monster *mon = t_add_monster(cave, loc(monster_x(), EYE_Y),
+                                       shriek ? "soldier" : hunt_case() ? hunt_race() : "wild dog");
     if (!mon) { printf("SETUPFAIL monster\n"); return 1; }
     mflag_on(mon->mflag, MFLAG_AWARE);
     /* Normalize the per-instance speed to the race value so the pinned
      * numbers read exactly like the data file (wild dog: speed 110). */
     mon->mspeed = mon->race->speed;
     if (mode_hasted())
-        mon_inc_timed(mon, MON_TMD_FAST, 30, MON_TMD_FLG_NOMESSAGE | MON_TMD_FLG_NOFAIL);
+        mon_inc_timed(mon, MON_TMD_FAST, hunt_case() ? 100 : 30, MON_TMD_FLG_NOMESSAGE | MON_TMD_FLG_NOFAIL);
     if (streq(mode, "slowed"))
         mon_inc_timed(mon, MON_TMD_SLOW, 20, MON_TMD_FLG_NOMESSAGE | MON_TMD_FLG_NOFAIL);
     update_mon(mon, cave, true);
-    if (mon->m_timed[MON_TMD_SLEEP] != 0) { printf("SETUPFAIL eye asleep\n"); return 1; }
-    if (!mflag_has(mon->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL eye visible\n"); return 1; }
+    if (mon->m_timed[MON_TMD_SLEEP] != 0) { printf("SETUPFAIL monster asleep\n"); return 1; }
+    if (!mflag_has(mon->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL monster visible\n"); return 1; }
+    if (shriek) {
+        struct monster *caster = t_add_monster(cave, loc(25, EYE_Y),
+                                               "shrieker mushroom patch");
+        if (!caster) return 1;
+        update_mon(caster, cave, true);
+        if (!mflag_has(caster->mflag, MFLAG_VISIBLE)) return 1;
+    }
     path_build(savepath, sizeof(savepath), ANGBAND_DIR_SAVE, savename);
     return 0;
 }
 
 static int scenario_save(void *state)
 {
-    struct monster *mon = square_monster(cave, loc(EYE_X, EYE_Y));
+    struct monster *mon = square_monster(cave, loc(monster_x(), EYE_Y));
     if (!savefile_save(savepath)) { printf("SETUPFAIL save\n"); return 1; }
-    printf("SAVED %s mode=%s class=%s clevel=%d hp=%d depth=%d player=(%d,%d) eye=(%d,%d) mspeed=%d fast=%d slow=%d\n",
+    printf("SAVED %s mode=%s class=%s clevel=%d hp=%d depth=%d player=(%d,%d) monster=(%d,%d) mspeed=%d fast=%d slow=%d\n",
            savepath, mode, player->class->name, player->lev, player->chp, player->depth,
-           player->grid.x, player->grid.y, EYE_X, EYE_Y,
+           player->grid.x, player->grid.y, monster_x(), EYE_Y,
            mon ? mon->mspeed : -1,
            mon && mon->m_timed[MON_TMD_FAST] ? 1 : 0,
            mon && mon->m_timed[MON_TMD_SLOW] ? 1 : 0);
-    printf("MAP The saved level: @ = the player, e = the wild dog\n");
+    printf("MAP The saved level: @ = the player, monster glyphs from the native tiles\n");
     for (int y = 0; y < cave->height; ++y) {
         char row[256];
         int x;

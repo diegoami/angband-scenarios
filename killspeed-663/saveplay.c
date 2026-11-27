@@ -18,6 +18,8 @@
 #include "init.h"
 #include "message.h"
 #include "mon-make.h"
+#include "mon-msg.h"
+#include "mon-spell.h"
 #include "mon-timed.h"
 #include "mon-util.h"
 #include "monster.h"
@@ -32,6 +34,7 @@
 #include "player-calcs.h"
 #include "player-util.h"
 #include "ui-input.h"
+#include "ui-game.h"
 #include "ui-term.h"
 #include "ui-prefs.h"
 #include "savefile.h"
@@ -54,11 +57,41 @@
 #include <string.h>
 
 static term screen;
-#define EYE_X 23
+#define PLAYER_X 20
 #define EYE_Y 12
 
 static char savepath[1024];
 static const char *mode;
+
+static bool live_case(void)
+{
+    return prefix(mode, "live-");
+}
+
+static bool hunt_case(void)
+{
+    return prefix(mode, "hunt-");
+}
+
+/* Exploration knobs for the hunt modes; the defaults are the pinned
+ * case (KS_RACE, KS_LEVEL, KS_DIST, KS_HP, KS_STAIR, KS_CLW, KS_PHASE,
+ * KS_SEED). Leave them unset for the manifest run. */
+static int hunt_env(const char *name, int def)
+{
+    const char *v = getenv(name);
+    return v ? atoi(v) : def;
+}
+static const char *hunt_race(void)
+{
+    const char *v = getenv("KS_RACE");
+    return v ? v : "giant spider";
+}
+
+static int monster_x(void)
+{
+    if (hunt_case()) return PLAYER_X + hunt_env("KS_DIST", 6);
+    return PLAYER_X + (live_case() ? 1 : 3);
+}
 
 /* The engine's net speed: +10 hasted, -2 x Slow effect level slowed. */
 static int expected_net_speed(struct monster *mon)
@@ -97,10 +130,10 @@ int setup_tests(void **state)
     /* Sanity: the loaded state. */
     if (!loc_eq(player->grid, loc(20, EYE_Y))) { printf("SETUPFAIL player=(%d,%d)\n", player->grid.x, player->grid.y); return 1; }
     if (player->depth != 5) { printf("SETUPFAIL depth=%d\n", player->depth); return 1; }
-    struct monster *mon = square_monster(cave, loc(EYE_X, EYE_Y));
-    if (!mon) { printf("SETUPFAIL no eye\n"); return 1; }
-    if (!mflag_has(mon->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL eye not visible\n"); return 1; }
-    printf("LOADED mode=%s mspeed=%d fast=%d slow=%d p_speed=%d\n",
+    struct monster *mon = square_monster(cave, loc(monster_x(), EYE_Y));
+    if (!mon) { printf("SETUPFAIL no monster\n"); return 1; }
+    if (!mflag_has(mon->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL monster not visible\n"); return 1; }
+    printf("LOADED mode=%s mspeed=%d fast=%d slow=%d clevel=%d\n",
            mode, mon->mspeed,
            mon->m_timed[MON_TMD_FAST] ? 1 : 0,
            mon->m_timed[MON_TMD_SLOW] ? 1 : 0,
@@ -122,10 +155,141 @@ int setup_tests(void **state)
     return 0;
 }
 
+static void live_message(game_event_type type, game_event_data *data, void *user)
+{
+    const char *m = data->message.msg ? data->message.msg : message_str(0);
+    if (!m || !*m) return;
+    if (m[0] != '#' || strstr(m, "danger") || strstr(m, "Danger")
+        || strstr(m, "attack")
+        || strstr(m, "retreat") || strstr(m, "Retreat"))
+        printf("MSG turn=%ld %s\n", (long)turn, m);
+}
+
+static int observe_pursuit(void)
+{
+    Rand_quick = false;
+    Rand_state_init(663);
+    cmd_init();
+    textui_input_init();
+    cmd_get_hook = textui_get_cmd;
+    event_add_handler(EVENT_MESSAGE, live_message, NULL);
+    player->upkeep->playing = true;
+    int start_turn = turn;
+    printf("INITIAL turn=%ld hp=%d danger=%d\n",
+           (long)turn, player->chp, borg_danger(player->grid.y, player->grid.x, 1, true, false));
+    int commands = 0;
+    while (!player->is_dead && player->upkeep->playing && borg.status.active
+           && turn < start_turn + 30 && commands++ < 500) {
+        int previous_turn = turn;
+        cmd_get_hook(CTX_GAME);
+        run_game_loop();
+        if (turn != previous_turn || player->is_dead) {
+            struct monster *dog = cave_monster(cave, 1);
+            printf("STEP turn=%ld player=%d,%d hp=%d monster=%d,%d monster_hp=%d\n",
+                   (long)turn, player->grid.x, player->grid.y, player->chp,
+                   dog && dog->race ? dog->grid.x : -1,
+                   dog && dog->race ? dog->grid.y : -1, dog && dog->race ? dog->hp : -1);
+            if (!dog || !dog->race) break;
+        }
+    }
+    event_remove_handler(EVENT_MESSAGE, live_message, NULL);
+    printf("OUTCOME died=%d hp=%d depth=%d position=%d,%d\n",
+           player->is_dead, player->chp, player->depth, player->grid.x, player->grid.y);
+    require(turn > start_turn);
+    ok;
+}
+
+static int observe_shriek(void)
+{
+    struct monster *soldier = square_monster(cave, loc(monster_x(), EYE_Y));
+    struct monster *caster = square_monster(cave, loc(25, EYE_Y));
+    int k = borg_grids[EYE_Y][monster_x()].kill;
+    require(soldier && caster && k > 0);
+    require(mflag_has(caster->mflag, MFLAG_VISIBLE));
+    require(rsf_has(caster->race->spell_flags, RSF_SHRIEK));
+    require(borg_kills[k].speed == 110 && !soldier->m_timed[MON_TMD_FAST]);
+
+    /* Select the stock caster's legal spell and let the engine resolve it. */
+    event_add_handler(EVENT_MESSAGE, live_message, NULL);
+    do_mon_spell(RSF_SHRIEK, caster, true);
+    show_monster_messages();
+    event_remove_handler(EVENT_MESSAGE, live_message, NULL);
+    require(soldier->m_timed[MON_TMD_FAST]);
+    borg_update();
+    require(borg_grids[EYE_Y][monster_x()].kill == k);
+    printf("SHRIEK tracked=%d net=%d danger=%d\n",
+           borg_kills[k].speed, expected_net_speed(soldier),
+           borg_danger(EYE_Y, monster_x(), 1, true, false));
+    require(borg_kills[k].speed == expected_net_speed(soldier));
+    ok;
+}
+
+/* The hunt: the real game loop until death, escape (a new level), the
+ * monster's death or the turn bound.  Every game message is printed;
+ * borg notes only where they name a fight-or-flee decision. */
+static char hunt_last[256];
+static void hunt_message(game_event_type type, game_event_data *data, void *user)
+{
+    const char *m = data->message.msg ? data->message.msg : message_str(0);
+    if (!m || !*m) return;
+    if (m[0] == '#' && !getenv("KS_ALLNOTES") && !strstr(m, "Flee") && !strstr(m, "Leaving")
+        && !strstr(m, "Danger") && !strstr(m, "danger") && !strstr(m, "Escape")
+        && !strstr(m, "stair") && !strstr(m, "Stair") && !strstr(m, "Taking")
+        && !strstr(m, "Phase") && !strstr(m, "Teleport") && !strstr(m, "Healing")
+        && !strstr(m, "Curing"))
+        return;
+    if (streq(m, hunt_last)) return;
+    my_strcpy(hunt_last, m, sizeof(hunt_last));
+    printf("MSG turn=%ld hp=%d %s\n", (long)turn, player->chp, m);
+}
+
+static int observe_hunt(void)
+{
+    struct monster *mon = square_monster(cave, loc(monster_x(), EYE_Y));
+    int midx = mon ? mon->midx : 0, k = borg_grids[EYE_Y][monster_x()].kill;
+    int start_depth = player->depth, cmds = 0;
+    long start_turn = turn;
+    printf("INITIAL turn=%ld hp=%d/%d clevel=%d race=%s tracked=%d net=%d danger=%d avoidance=%d\n",
+           (long)turn, player->chp, player->mhp, player->lev, mon->race->name,
+           k ? borg_kills[k].speed : -1, expected_net_speed(mon),
+           borg_danger(player->grid.y, player->grid.x, 1, true, false),
+           borg.avoidance);
+    Rand_quick = false;
+    Rand_state_init(hunt_env("KS_SEED", 663));
+    (void)process_pref_file("pref.prf", false, false); /* digit keymaps: walking */
+    cmd_init();
+    textui_input_init();
+    cmd_get_hook = textui_get_cmd;
+    event_add_handler(EVENT_MESSAGE, hunt_message, NULL);
+    player->upkeep->playing = true;
+    while (!player->is_dead && player->upkeep->playing
+           && player->depth == start_depth && turn < start_turn + 3000
+           && cmds++ < 200000) {
+        cmd_get_hook(CTX_GAME);
+        run_game_loop();
+        struct monster *m = cave_monster(cave, midx);
+        if (!m || !m->race) break;
+    }
+    event_remove_handler(EVENT_MESSAGE, hunt_message, NULL);
+    struct monster *m = cave_monster(cave, midx);
+    int mon_alive = (player->depth == start_depth && m && m->race) ? 1 : 0;
+    printf("STATE hunt turns=%ld died=%d killer=%s hp=%d depth=%d monster_alive=%d\n",
+           (long)(turn - start_turn), player->is_dead ? 1 : 0,
+           player->is_dead ? player->died_from : "-", player->chp,
+           player->depth, mon_alive);
+    printf("OUTCOME died=%d escaped=%d\n", player->is_dead ? 1 : 0,
+           (!player->is_dead && player->depth != start_depth) ? 1 : 0);
+    require(!player->is_dead);
+    ok;
+}
+
 static int scenario_kill_speed(void *state)
 {
-    struct monster *mon = square_monster(cave, loc(EYE_X, EYE_Y));
-    if (!mon) { printf("SETUPFAIL eye gone\n"); return 1; }
+    if (hunt_case()) return observe_hunt();
+    if (live_case()) return observe_pursuit();
+    if (streq(mode, "shriek")) return observe_shriek();
+    struct monster *mon = square_monster(cave, loc(monster_x(), EYE_Y));
+    if (!mon) { printf("SETUPFAIL monster gone\n"); return 1; }
     int passes = 1;
 
     /* The refresh path: the haste arrives after the first sighting. */
@@ -142,7 +306,7 @@ static int scenario_kill_speed(void *state)
         passes = 2;
     }
 
-    int k = borg_grids[EYE_Y][EYE_X].kill;
+    int k = borg_grids[EYE_Y][monster_x()].kill;
     if (k <= 0) { printf("SETUPFAIL kill_index\n"); return 1; }
     borg_kill *kill = &borg_kills[k];
     if (kill->r_idx != mon->race->ridx) { printf("SETUPFAIL race kill=%s\n", r_info[kill->r_idx].name); return 1; }
@@ -155,7 +319,7 @@ static int scenario_kill_speed(void *state)
            mon->m_timed[MON_TMD_FAST] ? 1 : 0,
            mon->m_timed[MON_TMD_SLOW] ? 1 : 0,
            net, kill->speed, passes);
-    int danger = borg_danger(EYE_Y, EYE_X, 1, true, false);
+    int danger = borg_danger(EYE_Y, monster_x(), 1, true, false);
     printf("STATE tracked=%d net=%d player=%d faster_than_me=%d\n",
            kill->speed, net, borg.trait[BI_SPEED],
            kill->speed > borg.trait[BI_SPEED] ? 1 : 0);

@@ -93,6 +93,113 @@
           ]
         }
       }
+    },
+    "live-hasted": {
+      "save": "live-hasted.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "INITIAL turn=700 hp=20 danger=2",
+            "^MSG turn=700 You have slain the wild dog[.]$",
+            "^OUTCOME died=0 hp=20 depth=5 position=20,12$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "INITIAL turn=700 hp=20 danger=4",
+            "^MSG turn=700 You feel like a killing machine!$",
+            "^MSG turn=705 The wild dog bites you[.]$",
+            "^MSG turn=710 The wild dog bites you[.]$",
+            "^MSG turn=710 You have slain the wild dog[.]$",
+            "^OUTCOME died=0 hp=18 depth=5 position=20,12$"
+          ]
+        }
+      }
+    },
+    "live-plain": {
+      "save": "live-plain.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "INITIAL turn=700 hp=20 danger=2",
+            "^MSG turn=700 You have slain the wild dog[.]$",
+            "^OUTCOME died=0 hp=20 depth=5 position=20,12$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "INITIAL turn=700 hp=20 danger=2",
+            "^MSG turn=700 You have slain the wild dog[.]$",
+            "^OUTCOME died=0 hp=20 depth=5 position=20,12$"
+          ]
+        }
+      }
+    },
+    "shriek": {
+      "save": "shriek.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "shrieker mushroom patch makes a high-pitched shriek",
+            "soldier starts moving faster",
+            "^SHRIEK tracked=110 net=120 danger="
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "shrieker mushroom patch makes a high-pitched shriek",
+            "soldier starts moving faster",
+            "^SHRIEK tracked=120 net=120 danger="
+          ]
+        }
+      }
+    },
+    "hunt-hasted": {
+      "save": "hunt-hasted.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "INITIAL turn=700 hp=161/161 clevel=12 race=giant spider tracked=110 net=120 ",
+            "^STATE hunt turns=\\d+ died=1 killer=a giant spider ",
+            "^OUTCOME died=1 escaped=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "INITIAL turn=700 hp=161/161 clevel=12 race=giant spider tracked=120 net=120 ",
+            "^MSG turn=\\d+ hp=\\d+ # Fleeing the level \\(recall\\)$",
+            "^MSG turn=\\d+ hp=\\d+ The air about you becomes charged\\.\\.\\.$",
+            "^OUTCOME died=0 escaped=1$"
+          ]
+        }
+      }
+    },
+    "hunt-plain": {
+      "save": "hunt-plain.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "INITIAL turn=700 hp=161/161 clevel=12 race=giant spider tracked=110 net=110 ",
+            "^OUTCOME died=0 escaped=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "INITIAL turn=700 hp=161/161 clevel=12 race=giant spider tracked=110 net=110 ",
+            "^OUTCOME died=0 escaped=0$"
+          ]
+        }
+      }
     }
   },
   "identical_logs": [
@@ -100,6 +207,16 @@
       "base",
       "fix",
       "plain"
+    ],
+    [
+      "base",
+      "fix",
+      "live-plain"
+    ],
+    [
+      "base",
+      "fix",
+      "hunt-plain"
     ]
   ]
 }
