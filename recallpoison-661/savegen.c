@@ -27,6 +27,9 @@
 #include "game-world.h"
 #include "init.h"
 #include "message.h"
+#include "mon-make.h"
+#include "mon-util.h"
+#include "monster.h"
 #include "object.h"
 #include "obj-gear.h"
 #include "obj-knowledge.h"
@@ -56,7 +59,7 @@ static const char *mode;
 static int mode_hp(void)
 {
     if (streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure")
-        || streq(mode, "unpoisoned"))
+        || streq(mode, "unpoisoned") || streq(mode, "hunted"))
         return 7;
     if (streq(mode, "boundary")) return 8;
     if (streq(mode, "survivable")) return 20;
@@ -64,7 +67,8 @@ static int mode_hp(void)
 }
 static int mode_poison(void)
 {
-    if (streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure"))
+    if (streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure")
+        || streq(mode, "hunted"))
         return 40;
     if (streq(mode, "survivable"))
         return 8;
@@ -73,6 +77,14 @@ static int mode_poison(void)
 static int mode_cure(void)
 {
     return !streq(mode, "lethal-no-cure");
+}
+/* The hunted mode stages the full recorded shape interactively: a
+ * strong, slower melee hunter (stone golem) chasing along a lit
+ * corridor with a bend, so the borg has to run and can break line of
+ * sight - the flee-then-wait sequence the recorded death lived in. */
+static int mode_hunted(void)
+{
+    return streq(mode, "hunted");
 }
 
 static struct object *known_item(int tval, const char *name, int number)
@@ -119,11 +131,30 @@ int setup_tests(void **state)
     if (!player_make_simple("Human", "Warrior", "RecallPoison661")) { printf("SETUPFAIL birth\n"); return 1; }
     term_init(&screen, 198, 66, 256); Term_activate(&screen); angband_term[0] = &screen;
     textui_prefs_init();
-    /* An open, lit arena floor; no monsters: a quiet square. */
-    cave = t_build_arena(H, W);
-    for (int y = 0; y < H; ++y)
-        for (int x = 0; x < W; ++x)
-            sqinfo_on(square(cave, loc(x, y))->info, SQUARE_GLOW);
+    if (mode_hunted()) {
+        /* The hunted arena: a lit corridor with an L-bend.  The borg
+         * flees west away from the hunter, turns the corner, and the
+         * walls break the line of sight - the quiet moment where the
+         * recorded decision (rest vs cure) plays out. */
+        cave = cave_new(H, W);
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x)
+                square_set_feat(cave, loc(x, y), FEAT_GRANITE);
+        for (int x = 10; x <= 29; ++x)
+            square_set_feat(cave, loc(x, 12), FEAT_FLOOR);
+        for (int y = 12; y <= 16; ++y)
+            square_set_feat(cave, loc(10, y), FEAT_FLOOR);
+        for (int x = 10; x <= 29; ++x)
+            sqinfo_on(square(cave, loc(x, 12))->info, SQUARE_GLOW);
+        for (int y = 12; y <= 16; ++y)
+            sqinfo_on(square(cave, loc(10, y))->info, SQUARE_GLOW);
+    } else {
+        /* An open, lit arena floor; no monsters: a quiet square. */
+        cave = t_build_arena(H, W);
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x)
+                sqinfo_on(square(cave, loc(x, y))->info, SQUARE_GLOW);
+    }
     player->cave = cave_new(H, W);
     player_place(cave, player, loc(20, 12));
     player->depth = player->max_depth = cave->depth = player->cave->depth = 5;
@@ -139,7 +170,9 @@ int setup_tests(void **state)
     update_stuff(player);
 
     /* The recorded state: low HP, an active poison timer, and a Recall
-     * already counting down (the engine rolls 15..35 world turns). */
+     * already counting down.  The counter is long (100 world turns) so
+     * the interactive hunt has time to play out: flee, break line of
+     * sight, and live with the poison while it ticks. */
     player->chp = mode_hp();
     if (streq(mode, "boundary")) {
         int decr = adj_con_fix[player->state.stat_ind[STAT_CON]] + 1;
@@ -147,8 +180,17 @@ int setup_tests(void **state)
     } else if (mode_poison()) {
         player_set_timed(player, TMD_POISONED, mode_poison(), false, false);
     }
-    player->word_recall = 20;
+    player->word_recall = 100;
     memorize_view();
+    /* The hunter: a stone golem - strong pure melee, speed 100, one
+     * step slower than the borg - seven grids east and closing. */
+    if (mode_hunted()) {
+        struct monster *hunter = t_add_monster(cave, loc(27, 12), "stone golem");
+        if (!hunter) { printf("SETUPFAIL hunter\n"); return 1; }
+        mflag_on(hunter->mflag, MFLAG_AWARE);
+        update_mon(hunter, cave, true);
+        if (!mflag_has(hunter->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL hunter visible\n"); return 1; }
+    }
     path_build(savepath, sizeof(savepath), ANGBAND_DIR_SAVE, savename);
     return 0;
 }
@@ -159,8 +201,7 @@ static int scenario_save(void *state)
     printf("SAVED %s mode=%s class=%s clevel=%d hp=%d poison=%d recall=%d depth=%d cure=%d\n",
            savepath, mode, player->class->name, player->lev, player->chp,
            player->timed[TMD_POISONED], player->word_recall, player->depth,
-           mode_cure());
-    printf("MAP The saved level: @ = the player, alone on a quiet lit square\n");
+           mode_cure());    printf("MAP The saved level: @ = the player, alone on a quiet lit square\n");
     for (int y = 0; y < cave->height; ++y) {
         char row[256];
         int x;

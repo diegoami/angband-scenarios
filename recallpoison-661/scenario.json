@@ -15,7 +15,7 @@
           "matches": [
             "DECISION caution=1 keys=R500<Enter>$",
             "^OUTCOME rested=1 cured=0$",
-            "STATE hp=7 poison=40 recall=20 decr=3 pending=14 rested=1 cured=0$"
+            "STATE hp=7 poison=40 recall=100 decr=3 pending=14 rested=1 cured=0$"
           ]
         },
         "fix": {
@@ -23,7 +23,7 @@
           "matches": [
             "DECISION caution=1 keys=qb$",
             "^OUTCOME rested=0 cured=1$",
-            "STATE hp=7 poison=40 recall=20 decr=3 pending=14 rested=0 cured=1$"
+            "STATE hp=7 poison=40 recall=100 decr=3 pending=14 rested=0 cured=1$"
           ]
         }
       }
@@ -54,14 +54,14 @@
           "passed": 0,
           "matches": [
             "DECISION caution=1 keys=R500<Enter>$",
-            "STATE hp=8 poison=24 recall=20 decr=3 pending=8 rested=1 cured=0$"
+            "STATE hp=8 poison=24 recall=100 decr=3 pending=8 rested=1 cured=0$"
           ]
         },
         "fix": {
           "passed": 1,
           "matches": [
             "DECISION caution=1 keys=qb$",
-            "STATE hp=8 poison=24 recall=20 decr=3 pending=8 rested=0 cured=1$"
+            "STATE hp=8 poison=24 recall=100 decr=3 pending=8 rested=0 cured=1$"
           ]
         }
       }
@@ -103,10 +103,37 @@
           ]
         }
       }
+    },
+    "hunted": {
+      "save": "recallpoison661-hunted.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "DECISION caution=1 keys=R500<Enter>$",
+            "^OUTCOME rested=1 cured=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "DECISION caution=1 keys=qb$",
+            "^OUTCOME rested=0 cured=1$"
+          ]
+        }
+      }
     }
   },
   "identical_logs": [
-    ["base", "fix", "survivable"],
-    ["base", "fix", "unpoisoned"]
+    [
+      "base",
+      "fix",
+      "survivable"
+    ],
+    [
+      "base",
+      "fix",
+      "unpoisoned"
+    ]
   ]
 }

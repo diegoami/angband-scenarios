@@ -13,29 +13,35 @@ cascade is skipped, so the rest branch won every turn: the recorded
 native case died at 7 HP with nine Cure Critical Wounds potions and
 Herbal Curing available.
 
-The saves: a Human Warrior, level 20, depth 5, alone on a quiet lit
-arena square (danger 0), a wooden torch, a fixed low HP, an active
-poison timer, `word_recall` 20, and — where the mode has one — a Cure
-Critical Wounds potion. The observer loads the save through the
-production loader, stages the fleeing goal after the arrival update
-(the new-level reset wipes goal flags), and replays the production
-`borg_caution()` decision, reading the keys it queues: `R 500` =
-resting for Recall, `q <slot>` = quaffing the cure.
+The saves: a Human Warrior, level 20, depth 5, fixed low HP, an active
+poison timer, a Word of Recall already counting down (`word_recall`
+100 — long enough for the hunt to play out), and — where the mode has
+one — a Cure Critical Wounds potion. The quiet modes stage an open lit
+arena square (danger 0). The `hunted` mode stages the full recorded
+shape interactively: a **stone golem** (strong pure melee, speed 100 —
+one step slower than the borg, so it can be outrun) seven grids east
+in a lit corridor with an L-bend, and the borg has to **run**. The
+observer loads the save through the production loader, stages the
+fleeing goal after the arrival update (the new-level reset wipes goal
+flags), and replays the production `borg_caution()` decision, reading
+the keys it queues: `R 500` = resting for Recall, `q <slot>` =
+quaffing the cure.
 
 The pending poison is priced the way the engine ticks it: one damage
 point per world turn, the timer decaying by `adj_con_fix(CON) + 1` per
-turn (3 for this character), lift-off after `word_recall` (20) turns.
+turn (3 for this character), lift-off after `word_recall` (100) turns.
 
 | Case | Situation | Base (574b618c3) | Fix (1128bd316) |
 | --- | --- | --- | --- |
-| `lethal-cure` | 7 HP, pending poison 14, cure in reach — the recorded shape | rests `R 500` — a poison tick every turn, dead before lift-off (fails) | **quaffs the cure** (`q b`), `rested=0 cured=1` |
+| `hunted` | 7 HP, pending poison 14, cure in reach, **stone golem in the corridor closing in** | rests `R 500` while the golem closes — a poison tick every turn (fails) | **quaffs the cure** (`q b`), `rested=0 cured=1` |
+| `lethal-cure` | 7 HP, pending poison 14, cure in reach, quiet square | rests (fails) | quaffs the cure |
 | `lethal-no-cure` | 7 HP, pending poison 14, nothing that cures | rests (fails) | no rest, presses nothing — the regular flows keep it moving |
 | `boundary` | 8 HP, poison timed so the pending damage reaches 8 on the last tick before lift-off | rests (fails) — poison is processed before the Recall countdown | cures (`q b`), `rested=0` |
 | `survivable` | 20 HP, pending poison 3 — cannot kill before lift-off | rests — the right call | identical log (control) |
 | `unpoisoned` | 7 HP, no poison | rests | identical log (control) |
 
 Measured state lines (same in both builds, per mode):
-`STATE hp=7 poison=40 recall=20 decr=3 pending=14` for the lethal
+`STATE hp=7 poison=40 recall=100 decr=3 pending=14` for the lethal
 modes, `pending=8` at the boundary, `pending=3` for the survivable
 control — the flip is entirely in the decision.
 
@@ -52,27 +58,25 @@ python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 base l
 python3 ../angband-scenario-creator/scenario.py play out/recallpoison-661 fix  lethal-cure
 ```
 
-**What interactive play shows — and what it does not.** The recorded
-death happened while the borg was *fleeing the level*: that is the
-state in which `borg_caution()` skips the standing heal cascade and
-reaches the rest-for-Recall branch. `goal.fleeing` is runtime borg
-state and is not saved in the savefile, so interactive play — the real
-game loop, nothing staged — takes the non-fleeing path on **both**
-builds: the heal cascade fires first (the borg drinks its healing
-potions, the Cure Critical clears the poison, Recall lifts off). That
-is correct behaviour, and it is why the borg survives interactive play
-of this save on either build. The decision flip lives in the matrix:
-`scenario.py run` uses the saveplay observer, which stages the fleeing
-goal after the arrival update exactly as the recorded death had it,
-and its logs pin the flip — base `DECISION caution=1 keys=R500<Enter>`
-(resting into a poison that kills before lift-off) vs fix
-`DECISION caution=1 keys=qb` (curing instead). `survivable` and
-`unpoisoned` rest in both builds in the matrix — waiting behavior
-where waiting is safe is unchanged.
+**What interactive play shows.** The `hunted` save is the interactive
+showpiece, and unlike the quiet modes it needs no staging trick: the
+golem's danger makes the borg set its own fleeing goal through the
+production think loop (excessive danger), which skips the heal cascade
+exactly as the recorded death had it. Play it on both builds: the borg
+runs west down the corridor, turns the corner out of the golem's
+sight — and then, with the poison still in its veins, the base borg
+settles into rest and gambles its HP against the poison ticks, while
+the fixed borg spends its first quiet turn curing and survives the
+wait for the 100-turn lift-off. The quiet-square modes (the other
+cases) rest and heal identically in both builds interactively: the
+fleeing precondition, not the savefile, is what the flip hangs on.
+
+`survivable` and `unpoisoned` rest in both builds in the matrix —
+waiting behavior where waiting is safe is unchanged.
 
 The decision to *start* Recall while poisoned is deliberately
 unchanged: starting is safe once the waiting cures instead of resting,
 because the borg keeps getting turns. The borg's damage-reduction state
 is not credited — the pending poison is priced at one point per tick,
-the conservative reading. Result `1867d946ae3e` in
+the conservative reading. Result `0c2be5146fb4` in
 `out/recallpoison-661/result.json`.

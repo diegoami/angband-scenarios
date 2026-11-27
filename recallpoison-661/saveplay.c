@@ -21,6 +21,7 @@
 #include "game-world.h"
 #include "init.h"
 #include "message.h"
+#include "monster.h"
 #include "object.h"
 #include "obj-gear.h"
 #include "obj-knowledge.h"
@@ -60,7 +61,7 @@ static const char *mode;
 static int mode_lethal(void)
 {
     return streq(mode, "lethal-cure") || streq(mode, "lethal-no-cure")
-        || streq(mode, "boundary");
+        || streq(mode, "hunted") || streq(mode, "boundary");
 }
 static int mode_cure_expected(void)
 {
@@ -95,7 +96,12 @@ int setup_tests(void **state)
     /* Sanity: the loaded state is the staged one. */
     if (player->depth != 5) { printf("SETUPFAIL depth=%d\n", player->depth); return 1; }
     if (!loc_eq(player->grid, loc(20, 12))) { printf("SETUPFAIL player=(%d,%d)\n", player->grid.x, player->grid.y); return 1; }
-    if (player->word_recall != 20) { printf("SETUPFAIL recall=%d\n", player->word_recall); return 1; }
+    if (player->word_recall != 100) { printf("SETUPFAIL recall=%d\n", player->word_recall); return 1; }
+    struct monster *hunter = square_monster(cave, loc(27, 12));
+    if (streq(mode, "hunted")) {
+        if (!hunter || !strstr(hunter->race->name, "golem")) { printf("SETUPFAIL hunter\n"); return 1; }
+        if (!mflag_has(hunter->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL hunter visible\n"); return 1; }
+    } else if (hunter) { printf("SETUPFAIL stray hunter\n"); return 1; }
     printf("LOADED mode=%s hp=%d/%d poison=%d recall=%d depth=%d\n",
            mode, player->chp, player->mhp, player->timed[TMD_POISONED],
            player->word_recall, player->depth);
@@ -156,7 +162,10 @@ static int scenario_recall_wait(void *state)
     if (mode_lethal()) {
         /* The pending poison reaches the current HP before lift-off:
          * resting is death; the borg must cure when it can and must
-         * never rest here. */
+         * never rest here.  In the hunted mode the hunter's danger
+         * also suppresses the rest branch - and the cure (the heal
+         * cascade refuses to act mid-fight) - on both builds; the
+         * interactive play is where the hunted sequence plays out. */
         require(pending >= borg.trait[BI_CURHP]);
         require(rested == 0);
         if (!streq(mode, "lethal-no-cure"))
