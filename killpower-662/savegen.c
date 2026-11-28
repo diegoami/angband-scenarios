@@ -79,6 +79,8 @@ static int mode_hp(void)
     if (streq(mode, "live-cross")) return 1; /* the crossing, real game loop */
     if (streq(mode, "live-cross-full")) return -1;
     if (streq(mode, "play-cross")) return 1; /* the crossing, for the real game */
+    if (streq(mode, "dragon-sleep")) return 1; /* baby blue dragon at 1 hp, asleep */
+    if (streq(mode, "dragon-awake")) return 1; /* the same, awake */
     if (streq(mode, "shoot-hp0")) return 0;  /* 9-hp eye at 0 hp: bar 10%, power 0 */
     if (streq(mode, "live-cross-hp0")) return 0;
     return -2;
@@ -94,7 +96,7 @@ static int mode_cross(const char *m)
 static int mode_mage(const char *m)
 {
     return streq(m, "shoot") || streq(m, "shoot-full") || streq(m, "shoot-hp0")
-        || mode_cross(m);
+        || strstr(m, "dragon") || mode_cross(m);
 }
 
 static struct object *known_item(int tval, const char *name, int number)
@@ -217,7 +219,10 @@ int setup_tests(void **state)
     /* The floating eye: stock race (maxhp rolled per instance), awake,
      * and visible in the lit pocket (cross) or the torch light. */
     printf("TRACE pre-eye\n");
-    struct monster *mon = t_add_monster(cave, loc(eye_x, eye_y), "floating eye");
+    /* The dragon modes: a monster with high max hp at 1 hp (the health
+     * bar shows 10%), in place of the eye. */
+    struct monster *mon = t_add_monster(cave, loc(eye_x, eye_y),
+        strstr(mode, "dragon") ? "baby blue dragon" : "floating eye");
     printf("TRACE eye placed\n");
     if (!mon) { printf("SETUPFAIL monster\n"); return 1; }
     mflag_on(mon->mflag, MFLAG_AWARE);
@@ -229,6 +234,8 @@ int setup_tests(void **state)
     if (strstr(mode, "hp0")) mon->maxhp = 9;
     /* The mode's true hp, saved into the file. */
     mon->hp = (mode_hp() < 0) ? mon->maxhp : mode_hp();
+    if (streq(mode, "dragon-sleep"))
+        mon->m_timed[MON_TMD_SLEEP] = 100;
     /* The savefile keeps the RNG state, so a game loaded from it plays
      * the same way every time; play-cross saves the state the real game
      * plays the death from (KP_SAVE_SEED reproduces the sweep). */

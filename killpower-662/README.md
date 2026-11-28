@@ -71,8 +71,8 @@ so a chain of gazes takes the 10-hp mage down one point at a time.
 deaths and gazed on every seed; fix and zero 0/30, never gazed.
 `live-cross-hp0`: base 3/30, fix 3/30, zero 0/30 (never gazed). Seed 4
 dies on base in both cases and on the fix in hp0, so the manifest pins
-it. Result `f459212a5fac` in `out/killpower-662-final/result.json`
-(39 observations, 14 byte-identical comparisons).
+it. Result `83079d71cae8` in `out/killpower-662-final/result.json`
+(45 observations, 16 byte-identical comparisons).
 
 **Staging notes** (measured 2026-11-28):
 - The staged `cross` loop moves the player with `player_place()`, so the
@@ -198,3 +198,22 @@ turn 81 while bravery is boosted) scores 0 with eye power 0; the ninth,
 at turn 201 next to the regenerated eye (power 2), is melee at 601, the
 last before the paralysis chain. Run it with
 `trace.sh SAVE killpower-662/trace/check-missile.gdb check.log`.
+
+## High max hp at 1 hp: a baby blue dragon
+
+`dragon-awake` / `dragon-sleep`: a baby blue dragon (maxhp 102 in the
+save) at 1 hp, three grids east of the level-1 mage, awake or asleep
+(sleep timer 100). Production `borg_attack()`, acting mode.
+
+| Case | Base | Fix (d13398c3f) | Zero (446ddac23) |
+| --- | --- | --- | --- |
+| `dragon-awake` | power 0 (`pct` 1, 102*1/100 = 0): no shot | power 10: casts `*p6665maa5` | same as the fix |
+| `dragon-sleep` | power 0: no shot | power 10: no shot | same as the fix |
+
+gdb on the observers (`dragon-sleep`): base stops at the `d <= 0` return
+(`d=0 power=0`); fix and zero pass it (`d=7 power=10`) and return -999 at
+the sleeping-monster test (`awake=0`, danger 20 > half avoidance 5, `d`
+7 not above power 10). The base misses any monster over 100 max hp at
+1 hp the same way it misses the small eye; with the health-bar estimate
+the borg shoots the awake dragon and, reading 10% as up to 10 hp, does
+not risk waking the sleeping one with a 7-damage shot.

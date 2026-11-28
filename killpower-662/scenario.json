@@ -354,6 +354,58 @@
           ]
         }
       }
+    },
+    "dragon-sleep": {
+      "save": "killpower662-dragon-sleep.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "KILLINFO .*race=baby blue dragon .*game_hp=1 borg_power=0 ",
+            "^DECISION acted=0 keys=0 sequence=$"
+          ]
+        },
+        "fix": {
+          "passed": 0,
+          "matches": [
+            "KILLINFO .*race=baby blue dragon .*game_hp=1 borg_power=10 ",
+            "^DECISION acted=0 keys=0 sequence=$"
+          ]
+        },
+        "zero": {
+          "passed": 0,
+          "matches": [
+            "KILLINFO .*race=baby blue dragon .*game_hp=1 borg_power=10 ",
+            "^DECISION acted=0 keys=0 sequence=$"
+          ]
+        }
+      }
+    },
+    "dragon-awake": {
+      "save": "killpower662-dragon-awake.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "KILLINFO .*race=baby blue dragon .*game_hp=1 borg_power=0 ",
+            "^DECISION acted=0 keys=0 sequence=$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "KILLINFO .*race=baby blue dragon .*game_hp=1 borg_power=10 ",
+            "^DECISION acted=1 keys=10 sequence=\\*p6665maa5$"
+          ]
+        },
+        "zero": {
+          "passed": 1,
+          "matches": [
+            "KILLINFO .*race=baby blue dragon .*game_hp=1 borg_power=10 ",
+            "^DECISION acted=1 keys=10 sequence=\\*p6665maa5$"
+          ]
+        }
+      }
     }
   },
   "identical_logs": [
@@ -426,6 +478,16 @@
       "fix",
       "zero",
       "play-cross"
+    ],
+    [
+      "fix",
+      "zero",
+      "dragon-sleep"
+    ],
+    [
+      "fix",
+      "zero",
+      "dragon-awake"
     ]
   ]
 }

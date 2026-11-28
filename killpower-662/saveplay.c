@@ -85,7 +85,8 @@ static int eye_y = EYE_Y;
 
 static int mode_mage(const char *m)
 {
-    return streq(m, "shoot") || streq(m, "shoot-full") || streq(m, "shoot-hp0");
+    return streq(m, "shoot") || streq(m, "shoot-full") || streq(m, "shoot-hp0")
+        || strstr(m, "dragon");
 }
 
 static int mode_live(void)
@@ -388,6 +389,13 @@ static int scenario_kill_power(void *state)
                distance(borg.c, kill->pos), kill->power, kill->awake,
                borg.book_idx[0]);
         print_danger("shoot", k);
+        /* The sleeping-monster test in the bolt scorer compares the
+         * danger on the monster's own grid with half the avoidance. */
+        printf("SLEEPCHECK race=%s maxhp=%d game_hp=%d game_sleep=%d borg_awake=%d power=%d danger_at_monster=%d half_avoidance=%d\n",
+               r_info[kill->r_idx].name, mon->maxhp, mon->hp,
+               mon->m_timed[MON_TMD_SLEEP], kill->awake ? 1 : 0, kill->power,
+               borg_danger_one_kill(kill->pos.y, kill->pos.x, 1, k, true, false),
+               borg.avoidance / 2);
         keycode_t keys[64];
         bool acted = borg_attack(false);
         int len = 0; keycode_t key;
