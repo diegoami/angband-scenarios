@@ -162,3 +162,26 @@ Recorded with angband-recorder (screens, messages and keys of each take):
 python3 ../angband-scenario-creator/scenario.py record out/killpower-662-final base play-cross \
   --repo ../neo-angband-tracker --recorder ../angband-recorder
 ```
+
+## Trace the attack choice with gdb
+
+`trace/` runs a save in the real game under gdb (a Debug build with the
+Borg and the test frontend, e.g. upstream master in `~/angband-vanilla`):
+
+```sh
+GAME=~/angband-vanilla/build/game killpower-662/trace/trace.sh \
+  out/killpower-662-final/generated/save/killpower662-play-cross.sav           # -> trace.log
+GAME=~/angband-vanilla/build/game killpower-662/trace/trace.sh \
+  out/killpower-662-final/generated/save/killpower662-play-cross.sav \
+  killpower-662/trace/note-stack.gdb note-stack.log                             # call stacks
+```
+
+`trace-attack.gdb` prints, on every Borg turn, the damage cap in
+`borg_launch_damage_one()` with `kill->power`, the bolt's damage at the
+`d <= 0` early return, each attack type's score in `borg_attack()` and
+the best score. On master `c14fa18b0` the base reads `cap=0` → `d=0` →
+Magic Missile `-1` (no target worth it, `borg_launch_bolt()`'s initial
+`b_n`) → best `0` on every turn of the walk; next to the regenerated eye
+(power 2) the missile scores 374 and melee 601 wins. `note-stack.gdb`
+prints the call stack of chosen Borg notes (`$_regex` matches from the
+start of the text, so keep the leading `# `).
