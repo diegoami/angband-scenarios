@@ -91,7 +91,7 @@ static int mode_mage(const char *m)
 static int mode_live(void)
 {
     return streq(mode, "live-cross") || streq(mode, "live-cross-full")
-        || streq(mode, "live-cross-hp0");
+        || streq(mode, "live-cross-hp0") || streq(mode, "play-cross");
 }
 
 static int mode_cross(void)

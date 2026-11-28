@@ -45,6 +45,7 @@ does. It is byte-identical to the fix on every case above, and adds:
 | `live-cross-hp0` | the same, a 9-hp eye at **0 hp** (bar 10% → power 0) | killed by the floating eye | **killed by the floating eye** (power still 0) | casts from x=11, never gazed |
 | `shoot-hp0` | the shot, 9-hp eye at 0 hp | no shot | no shot | fires `*p6665maa5` |
 | `live-cross-full` | real loop, eye at full health | two missiles kill it | same | same (identical to the fix) |
+| `play-cross` | the `live-cross` save, saved with the RNG state the **real game** dies from (seed 4 before saving) | observer: same as `live-cross`; real game: **killed by the floating eye** at game turn 238 | casts, never gazed | same as the fix |
 
 **Why the base walks past (measured, `DANGER`/`NOTE` lines in
 `observe-*-cross.log`).** The danger is not the problem: the eye's share
@@ -70,7 +71,8 @@ so a chain of gazes takes the 10-hp mage down one point at a time.
 deaths and gazed on every seed; fix and zero 0/30, never gazed.
 `live-cross-hp0`: base 3/30, fix 3/30, zero 0/30 (never gazed). Seed 4
 dies on base in both cases and on the fix in hp0, so the manifest pins
-it. Result `69c421ec984e` in `out/killpower-662-zero/result.json`.
+it. Result `f459212a5fac` in `out/killpower-662-final/result.json`
+(39 observations, 14 byte-identical comparisons).
 
 **Staging notes** (measured 2026-11-28):
 - The staged `cross` loop moves the player with `player_place()`, so the
@@ -134,15 +136,29 @@ then **z** — on the fix the mage opens with Magic Missile at the wounded
 eye as soon as it is on her route; on the base she walks straight past
 it, and the gaze lands.
 
-Play the live cases (any of `base`, `fix`, `zero`):
+## Play and record the death in the real game
+
+The savefile stores the RNG state, so a game loaded from a save plays the
+same way every time. `live-cross` loaded in the real game happens to be a
+survival (the observer pins its own seed instead); `play-cross` is the
+same save, reseeded before saving (`KP_SAVE_SEED`, sweep 2026-11-28:
+the real base game died for 6 of seeds 1-30), so the real game plays out
+the death:
 
 ```sh
-python3 ../angband-scenario-creator/scenario.py play out/killpower-662-zero base live-cross
-python3 ../angband-scenario-creator/scenario.py play out/killpower-662-zero fix  live-cross
-python3 ../angband-scenario-creator/scenario.py play out/killpower-662-zero fix  live-cross-hp0
-python3 ../angband-scenario-creator/scenario.py play out/killpower-662-zero zero live-cross-hp0
+python3 ../angband-scenario-creator/scenario.py play out/killpower-662-final base play-cross
+python3 ../angband-scenario-creator/scenario.py play out/killpower-662-final fix  play-cross
 ```
 
-Interactive play does not pin the seed: on the base expect the gaze to
-land every time and a death about one game in six; the walk past, the
-Recall and the melee at x=15 are the same each time.
+Ctrl+Z, confirm both warnings, `y`, then `z`. Base: the mage heads east
+for the up stairs, never casts, reads Recall next to the eye and is
+paralysed to death (turn 238). Fix: Magic Missile at turn 41, never
+gazed. The same save on upstream master `c14fa18b0` (2026-11-28) dies the
+same way at turn 238.
+
+Recorded with angband-recorder (screens, messages and keys of each take):
+
+```sh
+python3 ../angband-scenario-creator/scenario.py record out/killpower-662-final base play-cross \
+  --repo ../neo-angband-tracker --recorder ../angband-recorder
+```

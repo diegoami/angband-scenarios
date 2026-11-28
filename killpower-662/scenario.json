@@ -325,6 +325,35 @@
           ]
         }
       }
+    },
+    "play-cross": {
+      "save": "killpower662-play-cross.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME died=1 paralyzed=1 eye_killed=0$",
+            "^STATE live .*killer=a floating eye ",
+            "The floating eye gazes at you\\."
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME died=0 paralyzed=0 eye_killed=1$",
+            "# Casting Magic Missile",
+            "The floating eye dies\\."
+          ]
+        },
+        "zero": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME died=0 paralyzed=0 eye_killed=1$",
+            "# Casting Magic Missile",
+            "The floating eye dies\\."
+          ]
+        }
+      }
     }
   },
   "identical_logs": [
@@ -392,6 +421,11 @@
       "fix",
       "zero",
       "live-cross-full"
+    ],
+    [
+      "fix",
+      "zero",
+      "play-cross"
     ]
   ]
 }

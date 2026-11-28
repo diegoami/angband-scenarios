@@ -78,6 +78,7 @@ static int mode_hp(void)
     if (streq(mode, "cross-full")) return -1;/* corridor crossing control */
     if (streq(mode, "live-cross")) return 1; /* the crossing, real game loop */
     if (streq(mode, "live-cross-full")) return -1;
+    if (streq(mode, "play-cross")) return 1; /* the crossing, for the real game */
     if (streq(mode, "shoot-hp0")) return 0;  /* 9-hp eye at 0 hp: bar 10%, power 0 */
     if (streq(mode, "live-cross-hp0")) return 0;
     return -2;
@@ -87,7 +88,7 @@ static int mode_cross(const char *m)
 {
     return streq(m, "cross") || streq(m, "cross-full")
         || streq(m, "live-cross") || streq(m, "live-cross-full")
-        || streq(m, "live-cross-hp0");
+        || streq(m, "live-cross-hp0") || streq(m, "play-cross");
 }
 
 static int mode_mage(const char *m)
@@ -228,6 +229,11 @@ int setup_tests(void **state)
     if (strstr(mode, "hp0")) mon->maxhp = 9;
     /* The mode's true hp, saved into the file. */
     mon->hp = (mode_hp() < 0) ? mon->maxhp : mode_hp();
+    /* The savefile keeps the RNG state, so a game loaded from it plays
+     * the same way every time; play-cross saves the state the real game
+     * plays the death from (KP_SAVE_SEED reproduces the sweep). */
+    if (streq(mode, "play-cross"))
+        Rand_state_init(getenv("KP_SAVE_SEED") ? atoi(getenv("KP_SAVE_SEED")) : 4);
     path_build(savepath, sizeof(savepath), ANGBAND_DIR_SAVE, savename);
     return 0;
 }
