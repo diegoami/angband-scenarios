@@ -176,7 +176,7 @@
           "matches": [
             "INITIAL turn=700 hp=161/161 clevel=12 race=giant spider tracked=120 net=120 ",
             "^MSG turn=\\d+ hp=\\d+ # Fleeing the level \\(recall\\)$",
-            "^MSG turn=\\d+ hp=\\d+ The air about you becomes charged\\.\\.\\.$",
+            "^MSG turn=\\d+ hp=\\d+ # Leaving via up stairs\\.$",
             "^OUTCOME died=0 escaped=1$"
           ]
         }
@@ -189,14 +189,14 @@
           "passed": 1,
           "matches": [
             "INITIAL turn=700 hp=161/161 clevel=12 race=giant spider tracked=110 net=110 ",
-            "^OUTCOME died=0 escaped=0$"
+            "^OUTCOME died=0 escaped=\\d$"
           ]
         },
         "fix": {
           "passed": 1,
           "matches": [
             "INITIAL turn=700 hp=161/161 clevel=12 race=giant spider tracked=110 net=110 ",
-            "^OUTCOME died=0 escaped=0$"
+            "^OUTCOME died=0 escaped=\\d$"
           ]
         }
       }

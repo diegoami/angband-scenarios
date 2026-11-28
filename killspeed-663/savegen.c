@@ -79,7 +79,7 @@ static const char *hunt_race(void)
 
 static int monster_x(void)
 {
-    if (hunt_case()) return PLAYER_X + hunt_env("KS_DIST", 6);
+    if (hunt_case()) return PLAYER_X + hunt_env("KS_DIST", 4);
     return PLAYER_X + (live_case() ? 1 : 3);
 }
 
@@ -155,6 +155,15 @@ int setup_tests(void **state)
          * depth 5 without cure potions ("not prep for current level"). */
         known_item(TV_POTION, "Cure Light Wounds", hunt_env("KS_CLW", 5));
         known_item(TV_SCROLL, "Phase Door", hunt_env("KS_PHASE", 5));
+        if (hunt_env("KS_MISSILE", 40)) {
+            /* A launcher and ammunition: the spider can be shot while it
+             * closes in. */
+            struct object *bow = known_item(TV_BOW, "Sling", 1);
+            inven_wield(bow, wield_slot(bow));
+            known_item(TV_SHOT, "Iron Shot", hunt_env("KS_MISSILE", 40));
+        }
+        if (hunt_env("KS_TELE", 0))
+            known_item(TV_SCROLL, "Teleportation", hunt_env("KS_TELE", 0));
     }
     player->upkeep->update |= PU_BONUS | PU_HP | PU_MANA | PU_TORCH | PU_INVEN | PU_UPDATE_VIEW | PU_MONSTERS;
     update_stuff(player);
@@ -165,7 +174,7 @@ int setup_tests(void **state)
     /* The wild dog: stock race, awake, visible, out of melee
      * reach, with the mode's timed state. */
     if (live_case()) square_set_feat(cave, loc(16, EYE_Y), FEAT_LESS);
-    if (hunt_case()) { turn = 700; square_set_feat(cave, loc(PLAYER_X - hunt_env("KS_STAIR", 3), EYE_Y), FEAT_LESS); }
+    if (hunt_case()) { turn = 700; square_set_feat(cave, loc(PLAYER_X - hunt_env("KS_STAIR", 1), EYE_Y), FEAT_LESS); }
     const bool shriek = streq(mode, "shriek");
     struct monster *mon = t_add_monster(cave, loc(monster_x(), EYE_Y),
                                        shriek ? "soldier" : hunt_case() ? hunt_race() : "wild dog");

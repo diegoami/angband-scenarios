@@ -4,8 +4,8 @@
 
 | Native scenario | Original | Draft |
 | --- | --- | --- |
-| **`hunt-hasted`**: a level-12 warrior (161 HP, Cure Light Wounds, Phase Door, Word of Recall) and a **hasted giant spider** six grids east; up-stairs three grids west. Real game loop, nothing staged after load. | Tracks the spider at 110 when the game gives it 120, so it rates the spider at half its danger. Drinks Berserk Strength and **fights to the death**: killed by the giant spider after 160 game turns. | Tracks 120. When the spider reaches it, rates the danger past its limit, tries to teleport (nothing to teleport with), **reads Word of Recall** ("Fleeing the level (recall)"), holds out and **lifts off to town** with 50 HP. |
-| `hunt-plain`: the same fight, spider not hasted. | Wins the fight, ends at 42 HP. | Byte-identical trace. |
+| **`hunt-hasted`**: a level-12 warrior (161 HP, sling and 40 iron shots, Cure Light Wounds, Phase Door, Word of Recall), a **hasted giant spider** four grids east and up-stairs one grid west. Real game loop, nothing staged after load. | Tracks the spider at 110 when the game gives it 120, so it rates the spider at half its danger. Shoots twice, then stands and **fights to the death**: killed by the giant spider after 85 game turns. | Tracks 120. At the first bites it rates the danger past its limit: reads Word of Recall, then "Desperate for Stairs", steps onto the stairs and **leaves the level** with 108 HP, 40 game turns in. |
+| `hunt-plain`: the same fight, spider not hasted. | Kills the spider, ends at 123 HP. | Byte-identical trace. |
 | A visible shrieker casts Shriek. The game reports that the visible soldier starts moving faster. | Tracks the soldier at 110 when the game gives it 120. Borg danger on the soldier's square is 20. | Tracks 120. Danger on the soldier's square is 55. |
 | A level-1 warrior starts next to a hasted wild dog. | Rates the starting square at danger 2 and kills the dog in the first action. Ends at 20 HP. | Rates danger at 4, drinks Berserk Strength, takes two bites, then kills the dog. Ends at 18 HP. |
 | The same warrior faces an unhasted dog. | Kills the dog in the first action and ends at 20 HP. | Byte-identical trace. |
@@ -28,9 +28,15 @@ python3 ../angband-scenario-creator/scenario.py run killspeed-663 \
 
 The manifest pins original commit `574b618c3`, draft commit `91285793b`, and the Borg configuration. The runner generates disposable saves on the original build. Each observer receives a fresh copy of the same save bytes. It checks the save hash, the expected native assertions and behavior, and the two unchanged control traces. The fixtures use seed 663 for generation and the live loop, with the Borg's local seed set to 1000. Death cheats are disabled.
 
-**The hunt, measured** (2026-11-28): the pinned seed (663) is one draw. Over seeds 1–10 of the same save the original died 8 times and the draft 3; 5 seeds flip original-dies/draft-lives and none flip the other way. The draft makes the escape more likely, not certain — Recall takes 15–34 player turns and the spider is still biting while it counts down. The same sweep with a hasted hill giant (level 12) gave 8 vs 4 deaths, and a level-15 warrior against the spider 7 vs 3. Result `eb22e5d6ec47` (20 of 20 observations, three byte-identical controls) in `out/killspeed-663-hunt/result.json`.
+**The hunt, measured** (2026-11-28): the pinned seed is 1. Over seeds 1–20 of the same save the original died 11 times and **the draft never** (it left by the stairs every time); no seed went the other way. The original does not always die — the sling and Berserk Strength sometimes win the fight — so a game you play on the original may survive; on the draft expect the stairs. Result `2daf93b054b3` (20 of 20 observations, three byte-identical controls) in `out/killspeed-663-hunt2/result.json`.
 
-**Staging notes for the hunt** (keep, these cost iterations): the borg will not stay at depth 5 without cure potions ("heading up, not prep for current level: 2 cure") and climbs the stairs before the fight, so the warrior carries Cure Light Wounds and Phase Door (levels below 12 were only tried without that kit). The live loop must load `pref.prf` (`process_pref_file()`) or the digit keys map to no walk command — the borg then "flows" toward the stairs for hundreds of zero-energy commands without moving. The `KS_*` environment knobs in `savegen.c`/`saveplay.c` reproduce the sweep; leave them unset for the manifest run.
+**Staging notes for the hunt** (measured 2026-11-28, keep — each line cost a sweep of 20 seeds):
+- The borg will not stay at depth 5 without cure potions ("heading up, not prep for current level: 2 cure") and climbs the stairs before the fight, so the warrior carries Cure Light Wounds and Phase Door.
+- The live loop must load `pref.prf` (`process_pref_file()`) or the digit keys map to no walk command: the borg attacks but cannot walk, and spins on zero-energy commands.
+- Recall alone is a slow escape: with no stairs in reach the draft read Recall and died during the countdown on 3 of 10 seeds. The draft also does not take stairs it is already standing on (seed 5 with the stairs under it): it reads Recall instead. Stairs **one grid away** are what it reliably reaches ("Desperate for Stairs").
+- Without the sling the contrast is starker (original died 18/20) but the draft still died 2/20. Three Teleportation scrolls kept the draft alive 20/20 but let the original teleport out too (6/20 deaths): in this 24x40 arena the spider catches up after a teleport.
+- With sling and stairs, starting distance is the lever: original deaths 7/20 at six grids, 11/20 at four, 10/20 at three, 8/20 at two; the draft 0/20 at every distance. A hasted hill giant dies to the sling every time (0/20 both); a level-10 warrior gave 7/20.
+- The `KS_*` environment knobs in `savegen.c`/`saveplay.c` reproduce the sweeps; leave them unset for the manifest run.
 
 Both earlier matrices matched 16 of 16 expected observations. The same patch was also applied to upstream `c14fa18b0` in a disposable clone and built as local verification commit `e3a411b38`. Observer logs were byte-identical across the two source bases.
 
@@ -40,11 +46,11 @@ Use a fresh output path for each run.
 ## Play the hunt
 
 ```sh
-python3 ../angband-scenario-creator/scenario.py play out/killspeed-663-hunt base hunt-hasted
-python3 ../angband-scenario-creator/scenario.py play out/killspeed-663-hunt fix  hunt-hasted
+python3 ../angband-scenario-creator/scenario.py play out/killspeed-663-hunt2 base hunt-hasted
+python3 ../angband-scenario-creator/scenario.py play out/killspeed-663-hunt2 fix  hunt-hasted
 ```
 
-Press Ctrl+Z, confirm, then `z`. Look at the spider (`l`) to see "hasted". On the original the warrior stands and trades blows until it dies; on the draft it reads Word of Recall as the spider closes. Live play does not pin the seed, so a given game may go either way; the rates above are what to expect.
+Press Ctrl+Z, confirm, then `z`. Look at the spider (`l`) to see "hasted". On the original the warrior shoots, then stands and trades blows; on the draft it heads for the stairs one step west as soon as the spider bites. Live play does not pin the seed: expect the original to die about half the time and the draft to leave by the stairs.
 
 ## Play the hasted-dog save
 

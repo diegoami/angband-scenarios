@@ -89,7 +89,7 @@ static const char *hunt_race(void)
 
 static int monster_x(void)
 {
-    if (hunt_case()) return PLAYER_X + hunt_env("KS_DIST", 6);
+    if (hunt_case()) return PLAYER_X + hunt_env("KS_DIST", 4);
     return PLAYER_X + (live_case() ? 1 : 3);
 }
 
@@ -255,7 +255,7 @@ static int observe_hunt(void)
            borg_danger(player->grid.y, player->grid.x, 1, true, false),
            borg.avoidance);
     Rand_quick = false;
-    Rand_state_init(hunt_env("KS_SEED", 663));
+    Rand_state_init(hunt_env("KS_SEED", 1));
     (void)process_pref_file("pref.prf", false, false); /* digit keymaps: walking */
     cmd_init();
     textui_input_init();
