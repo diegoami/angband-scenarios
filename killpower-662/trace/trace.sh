@@ -33,6 +33,7 @@ i=0
 while [ $i -lt 240 ]; do
   sleep 0.5; i=$((i + 1))
   grep -q "Killed on level\|yanked" "$T/archive/borg-log.txt" 2>/dev/null && break
+  kill -0 $pid 2>/dev/null || break   # the gdb script quit by itself
 done
 sleep 1
 # Angband catches SIGTERM: kill the whole group.

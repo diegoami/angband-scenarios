@@ -185,3 +185,12 @@ Magic Missile `-1` (no target worth it, `borg_launch_bolt()`'s initial
 (power 2) the missile scores 374 and melee 601 wins. `note-stack.gdb`
 prints the call stack of chosen Borg notes (`$_regex` matches from the
 start of the text, so keep the leading `# `).
+
+`check-missile.gdb` stops instead of printing, like a debugger session:
+at the cap for Magic Missile against the eye, it checks `kill->power` 0
+and `dam` 7 (true hp 1), steps over the cap (`dam` 0), finishes the
+function (returns 0), continues to the bolt's `d <= 0` return and to
+`borg_attack()` giving up (best score 0, attack -1). On master
+`c14fa18b0` it stops at game turn 41 with the mage at (11,12): the turn
+and grid where the fix casts. Run it with
+`trace.sh SAVE killpower-662/trace/check-missile.gdb check.log`.
