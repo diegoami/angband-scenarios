@@ -146,10 +146,11 @@ int setup_tests(void **state)
     textui_prefs_init();
     /* An open, lit arena floor (SQUARE_GLOW everywhere, so sight is
      * line-of-sight only and the torch is not the limit) - except the
-     * cross modes, which carve the recorded situation: a corridor lit
-     * to x=16 and dark beyond (so the motive is exploration), the up
-     * staircase at its east end, and the wounded eye in a lit pocket
-     * beside the corridor - one grid off the path she must pass. */
+     * cross modes, which carve the recorded situation: a level-1 mage
+     * at depth 5 wants the up staircase at the east end of a corridor
+     * lit to x=16 and dark beyond, and the wounded eye sits in a lit
+     * pocket beside the corridor - one grid off the path she must
+     * pass. */
     cave = t_build_arena(H, W);
     if (mode_cross(mode)) {
         /* Corridor east from the player: lit to x=16, dark beyond - so

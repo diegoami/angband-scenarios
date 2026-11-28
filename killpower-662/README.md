@@ -49,10 +49,13 @@ does. It is byte-identical to the fix on every case above, and adds:
 **Why the base walks past (measured, `DANGER`/`NOTE` lines in
 `observe-*-cross.log`).** The danger is not the problem: the eye's share
 of danger next to it is 366 (grid 400) against `avoidance` 10 in both
-builds. Power 0 makes every *ranged* attack worth 0 — the cap
+builds. The motive is the up staircase at the corridor's east end: a
+level-1 mage at depth 5 is too deep (`# Needing to get back on correct
+depth`, `# Climbing (too deep: Clevel < depth)`), and the stairs lie in
+the unlit part, so she flows toward the dark grids that lead to them.
+Power 0 makes every *ranged* attack worth 0 — the cap
 `power * 2` runs before the danger bonus is added, and the bolt scorer
-returns at `d <= 0`. The borg's motive is exploration (`# Flowing toward
-dark-3`); at x=14, with the danger grid ahead and no attack, it boosts
+returns at `d <= 0`. At x=14, with the danger grid ahead and no attack, it boosts
 bravery (`# Boosting bravery (3) from 10 to 30000!`) and steps in. Next
 to the eye it reads Word of Recall, then melees: the mage melee
 penalty `dam * 8 / 10 + 1` runs after the cap, so melee scores 1 even at
