@@ -34,6 +34,51 @@ passes, so both tracking paths run.
 | `full` | warrior, full health | tracked correctly | identical log (control) |
 | `zero` | warrior, exactly 0 hp alive (bar: 1 star) | tracked as 0 (fails) | power 1, the bar reading |
 
+A third build, **zero** (`446ddac23`, on top of the fix), caps attack
+damage at twice *at least 1* (a monster at 0 hp is alive) and counts a
+bolt as a kill only when its damage exceeds the power, as melee already
+does. It is byte-identical to the fix on every case above, and adds:
+
+| Case | Situation | Base | Fix (d13398c3f) | Zero (446ddac23) |
+| --- | --- | --- | --- | --- |
+| `live-cross` | the crossing in the **real game loop** (eye at 1 of 13 hp; seed 4) | walks next to the eye; paralysed by its gaze chain and **killed by the floating eye** | casts from x=11, never gazed | same as the fix (identical log) |
+| `live-cross-hp0` | the same, a 9-hp eye at **0 hp** (bar 10% → power 0) | killed by the floating eye | **killed by the floating eye** (power still 0) | casts from x=11, never gazed |
+| `shoot-hp0` | the shot, 9-hp eye at 0 hp | no shot | no shot | fires `*p6665maa5` |
+| `live-cross-full` | real loop, eye at full health | two missiles kill it | same | same (identical to the fix) |
+
+**Why the base walks past (measured, `DANGER`/`NOTE` lines in
+`observe-*-cross.log`).** The danger is not the problem: the eye's share
+of danger next to it is 366 (grid 400) against `avoidance` 10 in both
+builds. Power 0 makes every *ranged* attack worth 0 — the cap
+`power * 2` runs before the danger bonus is added, and the bolt scorer
+returns at `d <= 0`. The borg's motive is exploration (`# Flowing toward
+dark-3`); at x=14, with the danger grid ahead and no attack, it boosts
+bravery (`# Boosting bravery (3) from 10 to 30000!`) and steps in. Next
+to the eye it reads Word of Recall, then melees: the mage melee
+penalty `dam * 8 / 10 + 1` runs after the cap, so melee scores 1 even at
+power 0 — the only attack left to it is the one inside gaze range.
+
+**Why it dies.** The gaze (`blow:GAZE:PARALYZE`) has no damage dice, but
+`melee_effect_handler_PARALYZE()` (`mon-blows.c`) deals at least 1 damage
+to an already-paralysed player ("Prevent perma-paralysis via damage"),
+so a chain of gazes takes the 10-hp mage down one point at a time.
+
+**Seed sweep (`KP_SEED=1..30`, 2026-11-28).** `live-cross`: base 5/30
+deaths and gazed on every seed; fix and zero 0/30, never gazed.
+`live-cross-hp0`: base 3/30, fix 3/30, zero 0/30 (never gazed). Seed 4
+dies on base in both cases and on the fix in hp0, so the manifest pins
+it. Result `69c421ec984e` in `out/killpower-662-zero/result.json`.
+
+**Staging notes** (measured 2026-11-28):
+- The staged `cross` loop moves the player with `player_place()`, so the
+  eye never acts there; only `live-cross` shows the gaze. Load
+  `pref.prf` in the live loop or the borg cannot walk.
+- Power 0 needs a bar estimate below 1: with the fix that is a monster
+  under 10 max hp at under 10% (the hp0 modes force `maxhp = 9`).
+- A full-health live run is not byte-identical between base and fix:
+  after the first missile the two estimates of the wounded eye differ
+  (4 vs 5 hp), which is the change itself.
+
 The recorded game behind this (a Rust-port recording, quoted on the
 issue): the wounded eye sat beside a pathway the borg had to cross; the
 killing shot scored zero, so the borg declined to spend it, walked past
@@ -85,3 +130,16 @@ Live play: load `cross`, press **Ctrl+Z**, confirm the borg warning,
 then **z** — on the fix the mage opens with Magic Missile at the wounded
 eye as soon as it is on her route; on the base she walks straight past
 it, and the gaze lands.
+
+Play the live cases (any of `base`, `fix`, `zero`):
+
+```sh
+python3 ../angband-scenario-creator/scenario.py play out/killpower-662-zero base live-cross
+python3 ../angband-scenario-creator/scenario.py play out/killpower-662-zero fix  live-cross
+python3 ../angband-scenario-creator/scenario.py play out/killpower-662-zero fix  live-cross-hp0
+python3 ../angband-scenario-creator/scenario.py play out/killpower-662-zero zero live-cross-hp0
+```
+
+Interactive play does not pin the seed: on the base expect the gaze to
+land every time and a death about one game in six; the walk past, the
+Recall and the melee at x=15 are the same each time.

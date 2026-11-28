@@ -2,7 +2,8 @@
   "issue": "https://github.com/diegoami/neo-angband-tracker/issues/662",
   "builds": {
     "base": "574b618c3bfec595f3503a58f8e488b1c4ae3a46",
-    "fix": "d13398c3f32e3253993c70b15bf5eb30c1a36dd1"
+    "fix": "d13398c3f32e3253993c70b15bf5eb30c1a36dd1",
+    "zero": "446ddac23aeea1d9b5214078a1dfa5f32ad9763a"
   },
   "borg_config": "753c2969f1c4fd445561332e5d2666bac7326112:docs/audit/c-reports/killpower-662/profile/borg.txt",
   "generator": "base",
@@ -23,6 +24,13 @@
             "^TURN 2 x=11 flowed=1 keys=12 sequence=\\*p366665maa5$",
             "^OUTCOME crossed=0 cast=1 x=11$"
           ]
+        },
+        "zero": {
+          "passed": 1,
+          "matches": [
+            "^TURN 2 x=11 flowed=1 keys=12 sequence=\\*p366665maa5$",
+            "^OUTCOME crossed=0 cast=1 x=11$"
+          ]
         }
       }
     },
@@ -37,6 +45,13 @@
           ]
         },
         "fix": {
+          "passed": 1,
+          "matches": [
+            "^TURN 2 x=11 flowed=1 keys=12 sequence=\\*p366665maa5$",
+            "^OUTCOME crossed=0 cast=1 x=11$"
+          ]
+        },
+        "zero": {
           "passed": 1,
           "matches": [
             "^TURN 2 x=11 flowed=1 keys=12 sequence=\\*p366665maa5$",
@@ -63,6 +78,14 @@
             "^OUTCOME acted=1 cast_spell=1$",
             "KILLINFO .*game_hp=1 borg_power=1 .*attack_cap=2$"
           ]
+        },
+        "zero": {
+          "passed": 1,
+          "matches": [
+            "^DECISION acted=1 keys=10 sequence=\\*p6665maa5$",
+            "^OUTCOME acted=1 cast_spell=1$",
+            "KILLINFO .*game_hp=1 borg_power=1 .*attack_cap=2$"
+          ]
         }
       }
     },
@@ -77,6 +100,13 @@
           ]
         },
         "fix": {
+          "passed": 1,
+          "matches": [
+            "^DECISION acted=1 keys=10 sequence=\\*p6665maa5$",
+            "^OUTCOME acted=1 cast_spell=1$"
+          ]
+        },
+        "zero": {
           "passed": 1,
           "matches": [
             "^DECISION acted=1 keys=10 sequence=\\*p6665maa5$",
@@ -101,6 +131,13 @@
             "^OUTCOME power_ok=1 borg_power=1$",
             "KILLINFO .*game_hp=1 borg_power=1 .*attack_cap=2$"
           ]
+        },
+        "zero": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME power_ok=1 borg_power=1$",
+            "KILLINFO .*game_hp=1 borg_power=1 .*attack_cap=2$"
+          ]
         }
       }
     },
@@ -120,6 +157,13 @@
             "^OUTCOME power_ok=1 borg_power=2$",
             "KILLINFO .*game_hp=2 borg_power=2 .*attack_cap=4$"
           ]
+        },
+        "zero": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME power_ok=1 borg_power=2$",
+            "KILLINFO .*game_hp=2 borg_power=2 .*attack_cap=4$"
+          ]
         }
       }
     },
@@ -133,6 +177,12 @@
           ]
         },
         "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME power_ok=1 borg_power=\\d+$"
+          ]
+        },
+        "zero": {
           "passed": 1,
           "matches": [
             "^OUTCOME power_ok=1 borg_power=\\d+$"
@@ -156,6 +206,123 @@
             "^OUTCOME power_ok=1 borg_power=1$",
             "STATE power_ok=1 borg_power=1 bar_power=1 game_hp=0$"
           ]
+        },
+        "zero": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME power_ok=1 borg_power=1$",
+            "STATE power_ok=1 borg_power=1 bar_power=1 game_hp=0$"
+          ]
+        }
+      }
+    },
+    "live-cross": {
+      "save": "killpower662-live-cross.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME died=1 paralyzed=1 eye_killed=0$",
+            "^STATE live .*killer=a floating eye ",
+            "The floating eye gazes at you\\."
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME died=0 paralyzed=0 eye_killed=1$",
+            "# Casting Magic Missile",
+            "The floating eye dies\\."
+          ]
+        },
+        "zero": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME died=0 paralyzed=0 eye_killed=1$",
+            "# Casting Magic Missile",
+            "The floating eye dies\\."
+          ]
+        }
+      }
+    },
+    "live-cross-full": {
+      "save": "killpower662-live-cross-full.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME died=0 paralyzed=0 eye_killed=1$",
+            "# Casting Magic Missile"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME died=0 paralyzed=0 eye_killed=1$",
+            "# Casting Magic Missile"
+          ]
+        },
+        "zero": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME died=0 paralyzed=0 eye_killed=1$",
+            "# Casting Magic Missile"
+          ]
+        }
+      }
+    },
+    "shoot-hp0": {
+      "save": "killpower662-shoot-hp0.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "KILLINFO .*maxhp=9 game_hp=0 borg_power=0 ",
+            "^DECISION acted=0 keys=0 sequence=$"
+          ]
+        },
+        "fix": {
+          "passed": 0,
+          "matches": [
+            "KILLINFO .*maxhp=9 game_hp=0 borg_power=0 ",
+            "^DECISION acted=0 keys=0 sequence=$"
+          ]
+        },
+        "zero": {
+          "passed": 1,
+          "matches": [
+            "KILLINFO .*maxhp=9 game_hp=0 borg_power=0 ",
+            "^DECISION acted=1 keys=10 sequence=\\*p6665maa5$"
+          ]
+        }
+      }
+    },
+    "live-cross-hp0": {
+      "save": "killpower662-live-cross-hp0.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME died=1 paralyzed=1 eye_killed=0$",
+            "^STATE live .*killer=a floating eye ",
+            "The floating eye gazes at you\\."
+          ]
+        },
+        "fix": {
+          "passed": 0,
+          "matches": [
+            "^OUTCOME died=1 paralyzed=1 eye_killed=0$",
+            "^STATE live .*killer=a floating eye ",
+            "The floating eye gazes at you\\."
+          ]
+        },
+        "zero": {
+          "passed": 1,
+          "matches": [
+            "^OUTCOME died=0 paralyzed=0 eye_killed=1$",
+            "# Casting Magic Missile",
+            "The floating eye dies\\."
+          ]
         }
       }
     }
@@ -175,6 +342,56 @@
       "base",
       "fix",
       "cross-full"
+    ],
+    [
+      "base",
+      "zero",
+      "full"
+    ],
+    [
+      "base",
+      "zero",
+      "shoot-full"
+    ],
+    [
+      "base",
+      "zero",
+      "cross-full"
+    ],
+    [
+      "fix",
+      "zero",
+      "cross"
+    ],
+    [
+      "fix",
+      "zero",
+      "shoot"
+    ],
+    [
+      "fix",
+      "zero",
+      "one"
+    ],
+    [
+      "fix",
+      "zero",
+      "two"
+    ],
+    [
+      "fix",
+      "zero",
+      "zero"
+    ],
+    [
+      "fix",
+      "zero",
+      "live-cross"
+    ],
+    [
+      "fix",
+      "zero",
+      "live-cross-full"
     ]
   ]
 }

@@ -42,6 +42,8 @@
 #include "player-calcs.h"
 #include "player-spell.h"
 #include "player-util.h"
+#include "player-timed.h"
+#include "ui-game.h"
 #include "ui-input.h"
 #include "ui-term.h"
 #include "ui-prefs.h"
@@ -52,6 +54,7 @@ bool savefile_load(const char *path, bool cheat_death);
 
 #include "borg/borg-cave.h"
 #include "borg/borg-cave-util.h"
+#include "borg/borg-danger.h"
 #include "borg/borg-flow-kill.h"
 #include "borg/borg-fight-attack.h"
 #include "borg/borg-magic.h"
@@ -82,7 +85,56 @@ static int eye_y = EYE_Y;
 
 static int mode_mage(const char *m)
 {
-    return streq(m, "shoot") || streq(m, "shoot-full");
+    return streq(m, "shoot") || streq(m, "shoot-full") || streq(m, "shoot-hp0");
+}
+
+static int mode_live(void)
+{
+    return streq(mode, "live-cross") || streq(mode, "live-cross-full")
+        || streq(mode, "live-cross-hp0");
+}
+
+static int mode_cross(void)
+{
+    return streq(mode, "cross") || streq(mode, "cross-full") || mode_live();
+}
+
+/* The borg's notes since the message count was taken: borg_note() puts
+ * them in the game's message buffer, so this is the borg's own account
+ * of what it decided ("# Flowing toward ...", "# Fleeing ..."). */
+static void print_notes(int before)
+{
+    int added = messages_num() - before;
+    for (int i = added - 1; i >= 0; --i) {
+        const char *m = message_str(i);
+        if (m && m[0] == '#')
+            printf("NOTE %s\n", m);
+    }
+}
+
+/* Danger as the borg prices it: the whole grid, and the eye's share,
+ * on the borg's grid and the next grid east of it. */
+static void print_danger(const char *tag, int k)
+{
+    int x = borg.c.x, y = borg.c.y;
+    printf("DANGER %s at=(%d,%d) avoidance=%d here=%d eye_here=%d east=%d eye_east=%d\n",
+           tag, x, y, borg.avoidance,
+           borg_danger(y, x, 1, true, false),
+           borg_danger_one_kill(y, x, 1, k, true, false),
+           borg_danger(y, x + 1, 1, true, false),
+           borg_danger_one_kill(y, x + 1, 1, k, true, false));
+}
+
+/* Live play: the game's messages as they happen, repeats folded. */
+static char live_last[256];
+static void live_message(game_event_type type, game_event_data *data, void *user)
+{
+    const char *m = data->message.msg ? data->message.msg : message_str(0);
+    if (!m || !*m) return;
+    if (streq(m, live_last)) return;
+    my_strcpy(live_last, m, sizeof(live_last));
+    printf("MSG turn=%ld x=%d hp=%d %s\n", (long)turn, player->grid.x,
+           player->chp, m);
 }
 
 /* What the health bar shows a player, in hit points: the game draws
@@ -125,14 +177,14 @@ int setup_tests(void **state)
     player->upkeep->update |= PU_UPDATE_VIEW | PU_MONSTERS;
     update_stuff(player);
     /* Sanity: the loaded state. */
-    if (streq(mode, "cross") || streq(mode, "cross-full")) {
+    if (mode_cross()) {
         eye_x = 16; eye_y = 13;
     } else {
         eye_x = mode_mage(mode) ? SHOOT_EYE_X : EYE_X;
         eye_y = EYE_Y;
     }
     int player_x = 0;
-    if (streq(mode, "cross") || streq(mode, "cross-full"))
+    if (mode_cross())
         player_x = 10;
     else
         player_x = mode_mage(mode) ? eye_x - 3 : eye_x - 1;
@@ -210,14 +262,55 @@ static int scenario_kill_power(void *state)
            k, r_info[kill->r_idx].name, mon->maxhp, mon->hp,
            kill->power, kill->injury, kill->power * 2);
 
-    if (streq(mode, "cross") || streq(mode, "cross-full")) {
-        /* The corridor crossing: the recorded situation.  First the
-         * dance - step west into the dark room's edge, glimpse the
-         * kobold (the scary guy that makes a level-1 borg want the up
-         * staircase east), retreat to the corridor's west end.  Then
-         * real per-turn decisions: notice, think, drain the keys;
-         * execute only pure movement so the world follows; a cast ends
-         * the run.  On the base commit the wounded eye beside the path
+    if (mode_live()) {
+        /* The crossing in the real game loop: nothing staged after
+         * load.  The borg runs the way autoplay runs it - the game's
+         * own command loop with the borg feeding keys through
+         * inkey_hack - so the eye takes its turns and gazes at
+         * whatever stands next to it. */
+        int cmds = 0, cast = 0, para = 0, last_x = -1, last_hp = -1, last_para = -1;
+        (void)process_pref_file("pref.prf", false, false); /* digit keymaps: walking */
+        cmd_init();
+        textui_input_init();
+        cmd_get_hook = textui_get_cmd;
+        event_add_handler(EVENT_MESSAGE, live_message, NULL);
+        player->upkeep->playing = true;
+        /* KP_SEED reproduces the seed sweep; leave it unset for the
+         * manifest run. */
+        Rand_state_init(getenv("KP_SEED") ? atoi(getenv("KP_SEED")) : 4);
+        while (!player->is_dead && player->upkeep->playing && player->depth == 5
+               && turn < 20000 && cmds < 20000 && mon->race && mon->hp >= 0) {
+            cmd_get_hook(CTX_GAME);
+            run_game_loop();
+            ++cmds;
+            if (player->timed[TMD_PARALYZED]) para = 1;
+            if (player->grid.x != last_x || player->chp != last_hp
+                || player->timed[TMD_PARALYZED] != last_para) {
+                printf("LIVE cmd=%d turn=%ld x=%d y=%d hp=%d paralyzed=%d eye_hp=%d\n",
+                       cmds, (long)turn, player->grid.x, player->grid.y,
+                       player->chp, player->timed[TMD_PARALYZED],
+                       square_monster(cave, loc(eye_x, eye_y)) ? mon->hp : -1);
+                last_x = player->grid.x; last_hp = player->chp;
+                last_para = player->timed[TMD_PARALYZED];
+            }
+        }
+        struct monster *eye = square_monster(cave, loc(eye_x, eye_y));
+        cast = (eye == NULL);
+        printf("STATE live cmds=%d died=%d killer=%s hp=%d x=%d depth=%d eye_alive=%d\n",
+               cmds, player->is_dead ? 1 : 0,
+               player->is_dead ? player->died_from : "-", player->chp,
+               player->grid.x, player->depth, eye ? 1 : 0);
+        printf("OUTCOME died=%d paralyzed=%d eye_killed=%d\n",
+               player->is_dead ? 1 : 0, para, cast);
+        require(!player->is_dead);
+        ok;
+    }
+
+    if (mode_cross()) {
+        /* The corridor crossing: the recorded situation.  Real
+         * per-turn decisions: notice, think, drain the keys; execute
+         * only pure movement (the eye takes no turn here - live-cross
+         * is the version where it does); a cast ends the run.  On the base commit the wounded eye beside the path
          * is priced at zero, so the borg walks past it into gaze range
          * without firing; with the correction the shot is affordable
          * and the borg casts first. */
@@ -227,7 +320,10 @@ static int scenario_kill_power(void *state)
             memset(&borg.goal, 0, sizeof(borg.goal));
             player->upkeep->new_spells = 0;
             borg_notice(true);
+            print_danger("before", k);
+            int before = messages_num();
             bool flowed = borg_think();
+            print_notes(before);
             keycode_t keys[16];
             int n = 0; keycode_t key;
             while ((key = borg_inkey(true)) != 0 && n < 16) keys[n++] = key;
@@ -291,6 +387,7 @@ static int scenario_kill_power(void *state)
                borg.mon.scary ? 1 : 0, borg_timer(kill->when),
                distance(borg.c, kill->pos), kill->power, kill->awake,
                borg.book_idx[0]);
+        print_danger("shoot", k);
         keycode_t keys[64];
         bool acted = borg_attack(false);
         int len = 0; keycode_t key;

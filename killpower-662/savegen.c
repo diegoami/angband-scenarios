@@ -76,13 +76,24 @@ static int mode_hp(void)
     if (streq(mode, "shoot-full")) return -1;/* decision control */
     if (streq(mode, "cross")) return 1;      /* corridor crossing: 1-hp eye */
     if (streq(mode, "cross-full")) return -1;/* corridor crossing control */
+    if (streq(mode, "live-cross")) return 1; /* the crossing, real game loop */
+    if (streq(mode, "live-cross-full")) return -1;
+    if (streq(mode, "shoot-hp0")) return 0;  /* 9-hp eye at 0 hp: bar 10%, power 0 */
+    if (streq(mode, "live-cross-hp0")) return 0;
     return -2;
+}
+
+static int mode_cross(const char *m)
+{
+    return streq(m, "cross") || streq(m, "cross-full")
+        || streq(m, "live-cross") || streq(m, "live-cross-full")
+        || streq(m, "live-cross-hp0");
 }
 
 static int mode_mage(const char *m)
 {
-    return streq(m, "shoot") || streq(m, "shoot-full")
-        || streq(m, "cross") || streq(m, "cross-full");
+    return streq(m, "shoot") || streq(m, "shoot-full") || streq(m, "shoot-hp0")
+        || mode_cross(m);
 }
 
 static struct object *known_item(int tval, const char *name, int number)
@@ -135,13 +146,12 @@ int setup_tests(void **state)
     textui_prefs_init();
     /* An open, lit arena floor (SQUARE_GLOW everywhere, so sight is
      * line-of-sight only and the torch is not the limit) - except the
-     * cross modes, which carve the recorded situation: a dark room west
-     * with the scary kobold (the reason the mage wants out), a lit
-     * corridor east to the up staircase, and the wounded eye in a lit
-     * pocket beside the corridor - one grid off the path she must
-     * pass. */
+     * cross modes, which carve the recorded situation: a corridor lit
+     * to x=16 and dark beyond (so the motive is exploration), the up
+     * staircase at its east end, and the wounded eye in a lit pocket
+     * beside the corridor - one grid off the path she must pass. */
     cave = t_build_arena(H, W);
-    if (streq(mode, "cross") || streq(mode, "cross-full")) {
+    if (mode_cross(mode)) {
         /* Corridor east from the player: lit to x=16, dark beyond - so
          * the borg's motive is exploration, and the wounded eye sits in
          * a lit pocket beside the path, right at its edge. */
@@ -164,7 +174,7 @@ int setup_tests(void **state)
     }
     printf("TRACE carve start mage=%d\n", mage);
     player->cave = cave_new(H, W);
-    if (streq(mode, "cross") || streq(mode, "cross-full")) {
+    if (mode_cross(mode)) {
         eye_x = 16; eye_y = 13;        /* the pocket beside the corridor */
         player_place(cave, player, loc(10, EYE_Y));
     } else {
@@ -213,6 +223,8 @@ int setup_tests(void **state)
     if (mon->m_timed[MON_TMD_SLEEP] != 0) { printf("SETUPFAIL eye asleep\n"); return 1; }
     if (!mflag_has(mon->mflag, MFLAG_VISIBLE)) { printf("SETUPFAIL eye visible\n"); return 1; }
     if (mon->maxhp < 3) { printf("SETUPFAIL maxhp=%d\n", mon->maxhp); return 1; }
+    /* The hp0 modes: a 9-hp eye, so the 10% bar estimates 0 hp. */
+    if (strstr(mode, "hp0")) mon->maxhp = 9;
     /* The mode's true hp, saved into the file. */
     mon->hp = (mode_hp() < 0) ? mon->maxhp : mode_hp();
     path_build(savepath, sizeof(savepath), ANGBAND_DIR_SAVE, savename);
