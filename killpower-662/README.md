@@ -190,7 +190,11 @@ start of the text, so keep the leading `# `).
 at the cap for Magic Missile against the eye, it checks `kill->power` 0
 and `dam` 7 (true hp 1), steps over the cap (`dam` 0), finishes the
 function (returns 0), continues to the bolt's `d <= 0` return and to
-`borg_attack()` giving up (best score 0, attack -1). On master
-`c14fa18b0` it stops at game turn 41 with the mage at (11,12): the turn
-and grid where the fix casts. Run it with
+`borg_attack()` giving up (best score 0, attack -1), then prints up to
+nine more `borg_attack()` decisions and quits. On master `c14fa18b0` it
+stops at game turn 41 with the mage at (11,12), the turn and grid where
+the fix casts; every decision of the walk (turns 41-81, four of them at
+turn 81 while bravery is boosted) scores 0 with eye power 0; the ninth,
+at turn 201 next to the regenerated eye (power 2), is melee at 601, the
+last before the paralysis chain. Run it with
 `trace.sh SAVE killpower-662/trace/check-missile.gdb check.log`.

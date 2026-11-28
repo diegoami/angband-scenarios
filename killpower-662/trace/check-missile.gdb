@@ -30,10 +30,18 @@ break borg-fight-attack.c:1302
 continue
 printf "\n=== 4. bolt scorer: d = %d for %s -> returns before any danger bonus\n", d, r_info[borg_kills[i].r_idx].name
 
-# Step 5: borg_attack() giving up.
+# Step 5: borg_attack() deciding (it gives up when the best score is <= 0).
 delete
 break borg-fight-attack.c:5302
 continue
 printf "\n=== 5. borg_attack(): best attack %d, best score %d -> returns false, no attack\n", b_g, b_n
+
+# Then the next borg_attack() calls, up to 10 in all, one line each.
+set $step = 1
+while $step < 10
+  continue
+  set $step = $step + 1
+  printf "=== step %d: game turn %d, mage at (%d,%d), eye power %d, best attack %d, best score %d\n", $step, turn, player->grid.x, player->grid.y, borg_kills[1].power, b_g, b_n
+end
 kill
 quit
