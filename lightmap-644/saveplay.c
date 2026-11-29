@@ -245,7 +245,7 @@ static int scenario_light(void *state)
     bool lure = streq(mode, "lure");
 
     if (lure) {
-        /* The druid steps west to the room's edge and her torch lights
+        /* The borg steps west to the room's edge and the torch lights
          * the kobold one grid away: the scan records it - the scary guy
          * that makes the borg want the stairs east. */
         struct monster *kob = square_monster(cave, loc(7, CORR_Y));

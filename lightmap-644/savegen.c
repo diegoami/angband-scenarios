@@ -20,11 +20,11 @@
  *  worm     as retreat, but the corridor's last floor is held by a
  *           white worm mass (slow, random-mover: the lingering hunter).
  *  lure     a level 1 Human Druid with a whip, played by saveplay.c
- *           through borg_think().  She came down the up staircase east
+ *           through borg_think().  The borg came down the up staircase east
  *           of the corridor and walked west into the room; the level
  *           memory covers the corridor, the room and the staircase.
  *           A kobold lurks in the dark of the west room - a scary guy
- *           for a character of her level, and the reason she is going
+ *           for a character of its level, and the reason the borg is going
  *           back east to the stairs - and a white worm mass spawned on
  *           the corridor's middle grid, two grids east, in the dark:
  *           after the dances (glimpse the kobold, retreat, glimpse the
@@ -229,7 +229,7 @@ int setup_tests(void **state)
         mode += 5;
         setenv("LM_SAVE_SEED", PLAY_SAVE_SEED, 0);
     }
-    /* bounce: a level 1 Warrior with a torch at depth 5 (too deep: she
+    /* bounce: a level 1 Warrior with a torch at depth 5 (too deep: the borg
      * climbs), a dark one-grid corridor east to the up staircase and a
      * longer bypass above it, and an awake green worm mass (a slow
      * breeder) in the corridor.  bounce-lit: the same with every floor
