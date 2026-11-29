@@ -91,6 +91,10 @@ static term screen;
 #define LURE_KOBOLD_X 7
 #define LURE_KOBOLD_Y 12
 
+/* The bounce level: '@' the player, '1' the worm, '<' the way up. */
+#define BOUNCE_MAP "#################/#...............#/#.#############.#/#@......1......<#"
+#define PLAY_SAVE_SEED "1"
+
 static char savepath[1024];
 static const char *mode;
 static int ant_x;
@@ -122,12 +126,121 @@ static void memorize_view(void)
             map_info(loc(x, y), &g);
 }
 
+
+/* arena: the level from LM_MAP (rows split by '/': '#' granite, '.'
+ * floor, '<' '>' stairs, '@' the player, '1'..'9' the races LM_MON1..9),
+ * memorized whole; LM_CLASS, LM_CLEVEL, LM_DEPTH, LM_ITEMS
+ * ("Name:count,..." of potions/scrolls/flasks), LM_SLEEP (1: asleep). */
+static const char *env_or(const char *k, const char *d)
+{
+    const char *v = getenv(k);
+    return v ? v : d;
+}
+
+static int arena_kind(const char *name, int *tval)
+{
+    static const int tvals[] = {TV_POTION, TV_SCROLL, TV_FLASK, TV_FOOD, TV_STAFF, TV_WAND, TV_ROD};
+    for (size_t i = 0; i < sizeof(tvals) / sizeof(tvals[0]); i++)
+        if (lookup_sval(tvals[i], name) >= 0) { *tval = tvals[i]; return lookup_sval(tvals[i], name); }
+    return -1;
+}
+
+static int arena_setup(void)
+{
+    char map[2048];
+    my_strcpy(map, env_or("LM_MAP", "#####/#@.1#/#####"), sizeof(map));
+    char *rows[64]; int nrows = 0;
+    for (char *r = strtok(map, "/"); r && nrows < 64; r = strtok(NULL, "/")) rows[nrows++] = r;
+    int h = nrows + 2, w = 0;
+    for (int i = 0; i < nrows; i++) if ((int)strlen(rows[i]) + 2 > w) w = strlen(rows[i]) + 2;
+    if (!player_make_simple("Human", env_or("LM_CLASS", "Warrior"), "LightMap644")) { printf("SETUPFAIL birth\n"); return 1; }
+    term_init(&screen, 198, 66, 256); Term_activate(&screen); angband_term[0] = &screen;
+    textui_prefs_init();
+    cave = t_build_arena(h, w);
+    struct loc start = loc(1, 1);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            char c = (y >= 1 && y <= nrows && x >= 1 && x <= (int)strlen(rows[y - 1])) ? rows[y - 1][x - 1] : '#';
+            int feat = c == '#' ? FEAT_GRANITE : c == '<' ? FEAT_LESS : c == '>' ? FEAT_MORE : FEAT_FLOOR;
+            square_set_feat(cave, loc(x, y), feat);
+            if (feat != FEAT_GRANITE && atoi(env_or("LM_GLOW", "0")))
+                sqinfo_on(square(cave, loc(x, y))->info, SQUARE_GLOW);
+            if (c == '@') start = loc(x, y);
+        }
+    player->cave = cave_new(h, w);
+    int depth = atoi(env_or("LM_DEPTH", "5"));
+    player->depth = player->max_depth = cave->depth = player->cave->depth = depth;
+    int clevel = atoi(env_or("LM_CLEVEL", "1"));
+    if (clevel > 1) player_exp_gain(player, player_exp[clevel - 2] * player->expfact / 100);
+    character_dungeon = true;
+    struct object *torch = known_item(TV_LIGHT, "Wooden Torch", 1);
+    torch->timeout = 4000;
+    inven_wield(torch, wield_slot(torch));
+    char items[1024];
+    my_strcpy(items, env_or("LM_ITEMS", ""), sizeof(items));
+    for (char *it = strtok(items, ","); it; it = strtok(NULL, ",")) {
+        char *colon = strchr(it, ':');
+        int n = 1, tval;
+        if (colon) { *colon = 0; n = atoi(colon + 1); }
+        if (arena_kind(it, &tval) < 0) { printf("SETUPFAIL item %s\n", it); return 1; }
+        if (n > 0) known_item(tval, it, n);
+    }
+    player->upkeep->update |= PU_BONUS | PU_HP | PU_TORCH | PU_INVEN | PU_UPDATE_VIEW | PU_MONSTERS;
+    update_stuff(player);
+    player_place(cave, player, start);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+            square_memorize(cave, loc(x, y));
+    player->upkeep->update |= PU_UPDATE_VIEW | PU_MONSTERS;
+    update_stuff(player);
+    player->chp = player->mhp;
+    bool asleep = atoi(env_or("LM_SLEEP", "0"));
+    for (int y = 1; y <= nrows; ++y)
+        for (int x = 1; x <= (int)strlen(rows[y - 1]); ++x) {
+            char c = rows[y - 1][x - 1];
+            if (c < '1' || c > '9') continue;
+            char key[16]; strnfmt(key, sizeof(key), "LM_MON%c", c);
+            const char *race = getenv(key);
+            if (!race) { printf("SETUPFAIL no %s\n", key); return 1; }
+            struct monster *mon = t_add_monster(cave, loc(x, y), race);
+            if (!mon) { printf("SETUPFAIL monster %s\n", race); return 1; }
+            if (asleep) {
+                mon->m_timed[MON_TMD_SLEEP] = 200;
+            } else {
+                mflag_on(mon->mflag, MFLAG_AWARE);
+                mon->m_timed[MON_TMD_SLEEP] = 0;
+            }
+            update_mon(mon, cave, true);
+        }
+    return 0;
+}
+
 int setup_tests(void **state)
 {
     const char *profile  = getenv("SCENARIO_PROFILE");
     const char *savename = getenv("SCENARIO_SAVE");
     mode = getenv("SCENARIO_MODE");
     if (!profile || !savename || !mode) return 1;
+    /* live-<mode>: the same save, played in the real game loop;
+     * play-<mode>: the same, reseeded before saving (LM_SAVE_SEED) so
+     * that a real Angband loading it plays the recorded game. */
+    if (!strncmp(mode, "live-", 5)) mode += 5;
+    if (!strncmp(mode, "play-", 5)) {
+        mode += 5;
+        setenv("LM_SAVE_SEED", PLAY_SAVE_SEED, 0);
+    }
+    /* bounce: a level 1 Warrior with a torch at depth 5 (too deep: she
+     * climbs), a dark one-grid corridor east to the up staircase and a
+     * longer bypass above it, and an awake green worm mass (a slow
+     * breeder) in the corridor.  bounce-lit: the same with every floor
+     * grid lit, so the worm stays in view two grids away. */
+    if (streq(mode, "bounce") || streq(mode, "bounce-lit")) {
+        setenv("LM_MAP", BOUNCE_MAP, 0);
+        setenv("LM_MON1", "Green worm mass", 0);
+        setenv("LM_CLASS", "Warrior", 0);
+        setenv("LM_GLOW", streq(mode, "bounce-lit") ? "1" : "0", 0);
+        mode = "arena";
+    }
     bool weak = streq(mode, "lure");
     set_file_paths();
     string_free(ANGBAND_DIR_USER); ANGBAND_DIR_USER = string_make(profile);
@@ -138,6 +251,11 @@ int setup_tests(void **state)
     if (!init_angband()) { printf("SETUPFAIL init\n"); return 1; }
     create_needed_dirs();
     Rand_quick = false; Rand_state_init(644);
+    if (streq(mode, "arena")) {
+        if (arena_setup()) return 1;
+        path_build(savepath, sizeof(savepath), ANGBAND_DIR_SAVE, savename);
+        return 0;
+    }
     /* The lure save is played by a level 1 Human Druid with a whip: too
      * weak to out-damage a breeding white worm mass.  The other saves
      * keep the level 20 Warrior of the in-memory fixture. */
@@ -234,7 +352,7 @@ int setup_tests(void **state)
     ant_x = streq(mode, "stay") ? 11 : 12;
     const char *race;
     if (streq(mode, "lure") || streq(mode, "worm"))
-        race = "White worm mass"; /* slow, random-mover: lingers in the dark */
+        race = getenv("LM_RACE") ? getenv("LM_RACE") : "White worm mass";
     else
         race = "Soldier ant";
     struct monster *mon = t_add_monster(cave, loc(ant_x, CORR_Y), race);
@@ -270,6 +388,9 @@ static int scenario_save(void *state)
 {
     struct monster *mon = square_monster(cave, loc(ant_x, CORR_Y));
     const char *race = mon ? mon->race->name : "?";
+    /* The save carries the RNG state: LM_SAVE_SEED picks the game a
+     * real Angband plays from it. */
+    if (getenv("LM_SAVE_SEED")) Rand_state_init(atoi(getenv("LM_SAVE_SEED")));
     if (!savefile_save(savepath)) { printf("SETUPFAIL save\n"); return 1; }
     printf("SAVED %s mode=%s class=%s clevel=%d hp=%d depth=%d torch=1 corridor=%d..%d,%d player=(%d,%d) monster=%s(%d,%d)\n",
            savepath, mode, player->class->name, player->lev, player->chp, player->depth,

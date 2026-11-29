@@ -51,6 +51,9 @@
 #include "player-birth.h"
 #include "player-calcs.h"
 #include "player-util.h"
+#include "player-timed.h"
+#include "ui-game.h"
+#include "ui-input.h"
 #include "savefile.h"
 #include "ui-term.h"
 #include "ui-prefs.h"
@@ -116,8 +119,9 @@ int setup_tests(void **state)
     player->upkeep->update |= PU_UPDATE_VIEW | PU_MONSTERS;
     update_stuff(player);
     /* Sanity: the loaded state. */
-    if (!loc_eq(player->grid, loc(10, CORR_Y))) { printf("SETUPFAIL player=(%d,%d)\n", player->grid.x, player->grid.y); return 1; }
-    if (player->depth != 5) { printf("SETUPFAIL depth=%d\n", player->depth); return 1; }
+    if (!strncmp(mode, "live-", 5) || !strncmp(mode, "play-", 5)) ;
+    else if (!loc_eq(player->grid, loc(10, CORR_Y))) { printf("SETUPFAIL player=(%d,%d)\n", player->grid.x, player->grid.y); return 1; }
+    if (strncmp(mode, "live-", 5) && strncmp(mode, "play-", 5) && player->depth != 5) { printf("SETUPFAIL depth=%d\n", player->depth); return 1; }
     printf("LOADED mode=%s save=%s class=%s clevel=%d hp=%d/%d depth=%d player=(%d,%d)\n",
            mode, savename, player->class->name, player->lev, player->chp, player->mhp,
            player->depth, player->grid.x, player->grid.y);
@@ -169,8 +173,73 @@ static void light_info(int y, int x)
            (ag->info & BORG_VIEW) ? 1 : 0, (ag->info & BORG_DARK) ? 1 : 0);
 }
 
+/* Live play: the game's messages as they happen, repeats folded. */
+static char live_last[256];
+static void live_message(game_event_type type, game_event_data *data, void *user)
+{
+    const char *m = data->message.msg ? data->message.msg : message_str(0);
+    if (!m || !*m) return;
+    if (streq(m, live_last)) return;
+    my_strcpy(live_last, m, sizeof(live_last));
+    printf("MSG turn=%ld x=%d y=%d hp=%d %s\n", (long)turn, player->grid.x,
+           player->grid.y, player->chp, m);
+}
+
+/* The game's monsters and the borg's records of them. */
+static void live_census(int *game, int *records)
+{
+    *game = 0; *records = 0;
+    for (int i = 1; i < cave_monster_max(cave); i++)
+        if (cave_monster(cave, i)->race) (*game)++;
+    for (int k = 1; k < borg_kills_nxt; ++k)
+        if (borg_kills[k].r_idx) (*records)++;
+}
+
+static int live_play(void)
+{
+    int cmds = 0, last_x = -1, last_y = -1, last_hp = -1, last_rec = -1;
+    int start_depth = player->depth, game, rec;
+    (void)process_pref_file("pref.prf", false, false); /* digit keymaps: walking */
+    cmd_init();
+    textui_input_init();
+    cmd_get_hook = textui_get_cmd;
+    event_add_handler(EVENT_MESSAGE, live_message, NULL);
+    player->upkeep->playing = true;
+    /* live-: LM_SEED (default 1) reseeds the loop for a seed sweep;
+     * play-: the RNG stays the save's own, as in the real game. */
+    if (!strncmp(mode, "live-", 5))
+        Rand_state_init(getenv("LM_SEED") ? atoi(getenv("LM_SEED")) : 1);
+    long limit = getenv("LM_TURNS") ? atol(getenv("LM_TURNS")) : 30000;
+    while (!player->is_dead && player->upkeep->playing
+           && player->depth == start_depth && turn < limit && cmds < 20000) {
+        cmd_get_hook(CTX_GAME);
+        run_game_loop();
+        ++cmds;
+        live_census(&game, &rec);
+        if (player->grid.x != last_x || player->grid.y != last_y
+            || player->chp != last_hp || rec != last_rec) {
+            printf("LIVE cmd=%d turn=%ld at=(%d,%d) hp=%d/%d monsters=%d records=%d poisoned=%d\n",
+                   cmds, (long)turn, player->grid.x, player->grid.y,
+                   player->chp, player->mhp, game, rec,
+                   player->timed[TMD_POISONED]);
+            last_x = player->grid.x; last_y = player->grid.y;
+            last_hp = player->chp; last_rec = rec;
+        }
+    }
+    live_census(&game, &rec);
+    printf("STATE live cmds=%d turn=%ld died=%d killer=%s hp=%d at=(%d,%d) depth=%d monsters=%d records=%d\n",
+           cmds, (long)turn, player->is_dead ? 1 : 0,
+           player->is_dead ? player->died_from : "-", player->chp,
+           player->grid.x, player->grid.y, player->depth, game, rec);
+    printf("OUTCOME died=%d left=%d\n", player->is_dead ? 1 : 0,
+           player->depth != start_depth ? 1 : 0);
+    require(!player->is_dead);
+    ok;
+}
+
 static int scenario_light(void *state)
 {
+    if (!strncmp(mode, "live-", 5) || !strncmp(mode, "play-", 5)) return live_play();
     struct monster *mon = square_monster(cave, streq(mode, "stay") ? loc(11, CORR_Y) : loc(12, CORR_Y));
     if (!mon) { printf("SETUPFAIL no monster\n"); return 1; }
     bool lure = streq(mode, "lure");

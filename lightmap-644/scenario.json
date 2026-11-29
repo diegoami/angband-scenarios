@@ -82,6 +82,65 @@
           ]
         }
       }
+    },
+    "live-bounce": {
+      "save": "lightmap644-live-bounce.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^MSG .*# Forgetting a monster 'green worm mass'",
+            "^STATE live .* died=1 killer=a green worm mass ",
+            "^OUTCOME died=1 left=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^LIVE .* records=1 ",
+            "^OUTCOME died=0 left=1$"
+          ]
+        }
+      }
+    },
+    "live-bounce-lit": {
+      "save": "lightmap644-live-bounce-lit.sav",
+      "expect": {
+        "base": {
+          "passed": 1,
+          "matches": [
+            "^LIVE .* records=1 ",
+            "^OUTCOME died=0 left=1$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^LIVE .* records=1 ",
+            "^OUTCOME died=0 left=1$"
+          ]
+        }
+      }
+    },
+    "play-bounce": {
+      "save": "lightmap644-play-bounce.sav",
+      "expect": {
+        "base": {
+          "passed": 0,
+          "matches": [
+            "^MSG .*# Forgetting a monster 'green worm mass'",
+            "^STATE live .* died=1 killer=a green worm mass ",
+            "^OUTCOME died=1 left=0$"
+          ]
+        },
+        "fix": {
+          "passed": 1,
+          "matches": [
+            "^LIVE .* records=1 ",
+            "^OUTCOME died=0 left=1$"
+          ]
+        }
+      }
     }
   },
   "identical_logs": [
@@ -89,6 +148,11 @@
       "base",
       "fix",
       "stay"
+    ],
+    [
+      "base",
+      "fix",
+      "live-bounce-lit"
     ]
   ]
 }
