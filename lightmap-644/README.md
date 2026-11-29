@@ -76,3 +76,8 @@ route whose cost the forgotten monster flips.
 
 [Tracker issue #644](https://github.com/diegoami/neo-angband-tracker/issues/644) ·
 [Original fixture and live-play notes](https://github.com/diegoami/neo-angband-tracker/blob/412446a7ff89fc3acdd13144dfe27793b4e86528/docs/audit/c-reports/lightmap-644/save-demo/README.md)
+
+`tools/bounce-gif.py TAKES OUT.gif` renders the two `play-bounce`
+recordings (`scenario.py record ... base|fix play-bounce`) side by side
+as an animated GIF, one frame per player turn, from the takes
+directory `out/<run>/recording/takes`.
