@@ -11,6 +11,8 @@ outcomes, and live-play notes.
 | [Kill power and the 1-hp boundary](killpower-662/README.md) | The base tracks a living eye at 1 hp as 0 power (attack cap 0) and 2 hp as 1. The fix tracks the true hp. | Full health; and exactly 0 hp while alive. |
 | [Speed model under timed effects](speedmodel-648/README.md) | The base plans a slowed character at full speed (energy 10 vs 5), terror at half bonus, haste+terror without terror. The fix matches the game. | No timed effect; haste only. |
 | [Worn stat curses](statcurse-645/README.md) | The base derives STR 38 and carry 2400 for weakness gloves where the game gives 10 and 1200; sickliness likewise. The fix matches the game. | Uncursed gloves. |
+| [Monster Haste and Slow](killspeed-663/README.md) | The draft tracks changes to monster speed and danger. | Repeat the encounter with an unhasted monster. |
+| [Poison during Recall](recallpoison-661/README.md) | The base keeps resting when poison can kill the Borg before Recall. | Use survivable poison or remove the poison. |
 
 ## Run a scenario
 
